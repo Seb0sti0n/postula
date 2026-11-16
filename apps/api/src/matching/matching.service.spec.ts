@@ -137,12 +137,18 @@ describe('MatchingService', () => {
   });
 
   describe('match', () => {
+    // Re-rank stream whose elements are fn().matches; fn may throw.
+    const rerankAnswering = (fn: () => unknown) =>
+      vi.fn(() => ({
+        elements: (async function* () {
+          yield* (fn() as { matches: unknown[] }).matches;
+        })(),
+        usage: Promise.resolve({ inputTokens: 0, outputTokens: 0 }),
+      }));
     const llmAnswering = (fn: () => unknown) =>
       ({
-        generateObject: vi.fn(async () => ({
-          object: fn(),
-          usage: { inputTokens: 0, outputTokens: 0 },
-        })),
+        generateObject: vi.fn(),
+        streamArray: rerankAnswering(fn),
       }) as unknown as Llm;
     const withLlm = (llm: Llm | null) =>
       new MatchingService(repo, { embed } as Embedder, llm);
@@ -209,10 +215,10 @@ describe('MatchingService', () => {
     it('makes no re-rank call when nothing was retrieved', async () => {
       await db.delete(processes);
       const llm = llmAnswering(() => ({ matches: [] }));
-      const generate = vi.spyOn(llm, 'generateObject');
+      const stream = vi.spyOn(llm, 'streamArray');
       const out = await withLlm(llm).match(profile, { now: NOW });
       expect(out).toEqual({ matches: [], degraded: false, expanded: null });
-      expect(generate).not.toHaveBeenCalled();
+      expect(stream).not.toHaveBeenCalled();
     });
 
     it('rethrows a cache miss instead of degrading', async () => {
@@ -226,11 +232,11 @@ describe('MatchingService', () => {
     describe('expand', () => {
       const termsLlm = (fn: () => unknown) =>
         ({
-          generateObject: vi.fn(async (req: { schemaName: string }) => ({
-            object:
-              req.schemaName === 'RerankedMatches' ? { matches: [] } : fn(),
+          generateObject: vi.fn(async () => ({
+            object: fn(),
             usage: { inputTokens: 0, outputTokens: 0 },
           })),
+          streamArray: rerankAnswering(() => ({ matches: [] })),
         }) as unknown as Llm;
 
       it('passes expanded terms to retrieval when expand is on', async () => {
@@ -255,24 +261,24 @@ describe('MatchingService', () => {
       it('an empty description needs no expansion call and counts as expanded', async () => {
         const llm = termsLlm(() => ({ terms: ['x'] }));
         const generate = vi.spyOn(llm, 'generateObject');
+        const stream = vi.spyOn(llm, 'streamArray');
         const out = await withLlm(llm).match(
           { ...profile, description: '  ' },
           { now: NOW, expand: true },
         );
         expect(out.expanded).toBe(true);
-        expect(
-          generate.mock.calls.map(
-            ([r]) => (r as { schemaName: string }).schemaName,
-          ),
-        ).toEqual(['RerankedMatches']);
+        expect(generate).not.toHaveBeenCalled();
+        expect(stream).toHaveBeenCalledTimes(1);
       });
 
       it('does not expand unless asked', async () => {
         const llm = termsLlm(() => ({ terms: ['x'] }));
         const generate = vi.spyOn(llm, 'generateObject');
+        const stream = vi.spyOn(llm, 'streamArray');
         const out = await withLlm(llm).match(profile, { now: NOW });
         expect(out.expanded).toBeNull();
-        expect(generate).toHaveBeenCalledTimes(1);
+        expect(generate).not.toHaveBeenCalled();
+        expect(stream).toHaveBeenCalledTimes(1);
       });
 
       it('continues without expansion when it fails', async () => {

@@ -1,5 +1,5 @@
 import { createAnthropic } from '@ai-sdk/anthropic';
-import { generateText, Output } from 'ai';
+import { generateText, Output, streamText } from 'ai';
 import type { z } from 'zod';
 
 export type LlmRequest<T> = {
@@ -15,8 +15,53 @@ export type LlmResult<T> = {
   usage: { inputTokens: number; outputTokens: number };
 };
 
+export type LlmArrayRequest<T> = {
+  model: string;
+  system: string;
+  prompt: string;
+  element: z.ZodType<T>;
+  schemaName: string;
+};
+
+export type LlmStream<T> = {
+  elements: AsyncIterable<T>;
+  usage: Promise<LlmResult<unknown>['usage']>;
+};
+
 export interface Llm {
   generateObject<T>(request: LlmRequest<T>): Promise<LlmResult<T>>;
+  streamArray<T>(request: LlmArrayRequest<T>): LlmStream<T>;
+}
+
+type Usage = LlmResult<unknown>['usage'];
+const NO_USAGE: Usage = { inputTokens: 0, outputTokens: 0 };
+
+/**
+ * Wraps `source` so `usage` always settles: `finalUsage()` after a normal end,
+ * zeros when the stream errors or the consumer stops early.
+ */
+export function llmStream<T>(
+  source: AsyncIterable<T>,
+  finalUsage: () => Promise<Usage>,
+): LlmStream<T> {
+  let settle!: (usage: Usage) => void;
+  const usage = new Promise<Usage>((resolve) => (settle = resolve));
+  async function* elements() {
+    try {
+      yield* source;
+      settle(await finalUsage());
+    } finally {
+      settle(NO_USAGE); // no-op after a normal end
+    }
+  }
+  const iterator = elements();
+  // return() before the first next() skips the generator's finally.
+  const stop = iterator.return.bind(iterator);
+  iterator.return = (value) => {
+    settle(NO_USAGE);
+    return stop(value);
+  };
+  return { elements: iterator, usage };
 }
 
 /** Injection token. The value is an Llm, or null when no API key is set. */
@@ -51,5 +96,35 @@ export class AiSdkLlm implements Llm {
         outputTokens: result.usage.outputTokens ?? 0,
       },
     };
+  }
+
+  streamArray<T>(request: LlmArrayRequest<T>): LlmStream<T> {
+    let failure: { error: unknown } | null = null;
+    const result = streamText({
+      model: this.anthropic(request.model),
+      system: request.system,
+      prompt: request.prompt,
+      abortSignal: AbortSignal.timeout(this.timeoutMs),
+      output: Output.array({
+        element: request.element,
+        name: request.schemaName,
+      }),
+      // streamText reports errors here and just ends the element stream.
+      onError: (event) => {
+        failure = event;
+      },
+    });
+    async function* elements() {
+      yield* result.elementStream;
+      if (failure) throw failure.error;
+      await result.output; // a cut-off or invalid answer must not count as complete
+    }
+    return llmStream(elements(), async () => {
+      const usage = await result.usage;
+      return {
+        inputTokens: usage.inputTokens ?? 0,
+        outputTokens: usage.outputTokens ?? 0,
+      };
+    });
   }
 }

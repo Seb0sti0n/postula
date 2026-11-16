@@ -43,6 +43,9 @@ const procs = (n: number) =>
 type Answer = {
   judgments: { id: string; relevant: boolean; rationale: string }[];
 };
+const notStreamed = () => {
+  throw new Error('the judge does not stream');
+};
 /** Ids listed in a judge prompt, in order. */
 const idsIn = (prompt: string) =>
   [...prompt.matchAll(/^id: (\S+)$/gm)].map((m) => m[1]);
@@ -50,6 +53,7 @@ const idsIn = (prompt: string) =>
 function fakeLlm(mangle: (ids: string[], call: number) => string[] = (i) => i) {
   const requests: LlmRequest<Answer>[] = [];
   const llm: Llm = {
+    streamArray: notStreamed,
     generateObject: vi.fn(async (request: LlmRequest<unknown>) => {
       requests.push(request as LlmRequest<Answer>);
       const ids = mangle(idsIn(request.prompt), requests.length);
@@ -175,6 +179,7 @@ describe('judgePool', () => {
   it('retries a batch with an empty rationale', async () => {
     const requests: unknown[] = [];
     const llm: Llm = {
+      streamArray: notStreamed,
       generateObject: vi.fn(async (request: LlmRequest<unknown>) => {
         requests.push(request);
         const rationale = requests.length === 1 ? '' : 'Sí.';

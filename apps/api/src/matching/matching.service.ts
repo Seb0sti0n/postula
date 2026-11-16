@@ -84,12 +84,14 @@ export class MatchingService {
         config.rerankModel,
         profile,
         candidates,
+        limit,
       );
       const byId = new Map(candidates.map((p) => [p.id, p]));
       return {
-        matches: ranked
-          .slice(0, limit)
-          .map(({ id, reason }) => ({ process: byId.get(id)!, reason })),
+        matches: ranked.map(({ id, reason }) => ({
+          process: byId.get(id)!,
+          reason,
+        })),
         degraded: false,
         expanded,
       };

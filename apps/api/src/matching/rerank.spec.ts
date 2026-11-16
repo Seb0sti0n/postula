@@ -1,8 +1,8 @@
 import { getCategory } from '../categories/categories.js';
-import type { Llm, LlmRequest } from '../llm/llm.js';
+import type { Llm, LlmArrayRequest } from '../llm/llm.js';
 import type { ProcessRecord } from '../processes/processes.repository.js';
 import type { CompanyProfile } from './profile.js';
-import { rerank } from './rerank.js';
+import { rerank, rerankStream } from './rerank.js';
 
 const profile: CompanyProfile = {
   categoryIds: ['desarrollo-software'],
@@ -21,19 +21,37 @@ const proc = (id: string, description = 'algo'): ProcessRecord =>
     basePriceCop: 1000,
   }) as ProcessRecord;
 
-function fakeLlm(matches: { id: string; reason: string }[]) {
-  const calls: LlmRequest<unknown>[] = [];
+type Match = { id: string; reason: string };
+
+/** A fake LLM whose re-rank stream yields what `elements` yields. */
+function fakeStreamLlm(elements: () => AsyncIterable<Match>) {
+  const calls: LlmArrayRequest<unknown>[] = [];
   const llm: Llm = {
-    async generateObject(request) {
-      calls.push(request as LlmRequest<unknown>);
+    generateObject() {
+      throw new Error('the re-rank streams');
+    },
+    streamArray(request) {
+      calls.push(request as LlmArrayRequest<unknown>);
       return {
-        object: { matches } as never,
-        usage: { inputTokens: 0, outputTokens: 0 },
+        elements: elements() as AsyncIterable<never>,
+        usage: Promise.resolve({ inputTokens: 0, outputTokens: 0 }),
       };
     },
   };
   return { llm, calls };
 }
+
+function fakeLlm(matches: Match[]) {
+  return fakeStreamLlm(async function* () {
+    yield* matches;
+  });
+}
+
+const collect = async <T>(elements: AsyncIterable<T>) => {
+  const out: T[] = [];
+  for await (const e of elements) out.push(e);
+  return out;
+};
 
 describe('rerank', () => {
   it("returns the model's order with its reasons", async () => {
@@ -48,6 +66,7 @@ describe('rerank', () => {
     ]);
     expect(calls).toHaveLength(1);
     expect(calls[0].model).toBe('m');
+    expect(calls[0].schemaName).toBe('RerankedMatch');
   });
 
   it('escapes angle brackets so candidate text cannot close the delimiter', async () => {
@@ -118,7 +137,84 @@ describe('rerank', () => {
       p('b', null, 'Otra'),
     ]);
     expect(calls[0].prompt).toBe(
-      'Company categories:\n- Desarrollo de software y servicios TI: Desarrollo, implementación, soporte y mantenimiento de software a la medida, sitios web y sistemas de información, más servicios en la nube y mesa de ayuda; no incluye la reventa de licencias de software comercial ni la venta de equipos.\n\nThe owner describes the business:\nhacemos zorgblat\n\nCandidate processes:\n\n<process>\nid: a\nEntity: ENTIDAD ‹a›\nReference: -\nContracting method: Mínima cuantía\nBase price: $1.234.567 COP\nDescription: Compra ‹b›x‹/b›\n</process>\n\n<process>\nid: b\nEntity: ENTIDAD ‹b›\nReference: REF\nContracting method: Mínima cuantía\nBase price: no indicado\nDescription: Otra\n</process>',
+      'Company categories:\n- Desarrollo de software y servicios TI: Desarrollo, implementación, soporte y mantenimiento de software a la medida, sitios web y sistemas de información, más servicios en la nube y mesa de ayuda; no incluye la reventa de licencias de software comercial ni la venta de equipos.\n\nThe owner describes the business:\nhacemos zorgblat\n\nCandidate processes:\n\n<process>\nid: a\nEntity: ENTIDAD ‹a›\nReference: -\nContracting method: Mínima cuantía\nBase price: $1.234.567 COP\nDescription: Compra ‹b›x‹/b›\n</process>\n\n<process>\nid: b\nEntity: ENTIDAD ‹b›\nReference: REF\nContracting method: Mínima cuantía\nBase price: no indicado\nDescription: Otra\n</process>\n\nReturn at most 15 matches.',
     );
+  });
+
+  it('the prompt names the limit', async () => {
+    const { llm, calls } = fakeLlm([]);
+    await rerank(llm, 'm', profile, [proc('a')], 7);
+    expect(calls[0].prompt.endsWith('\n\nReturn at most 7 matches.')).toBe(
+      true,
+    );
+  });
+});
+
+describe('rerankStream', () => {
+  it('rerankStream yields kept matches as they arrive', async () => {
+    let released = false;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const { llm } = fakeStreamLlm(async function* () {
+      yield { id: 'a', reason: 'uno' };
+      await gate;
+      released = true;
+      yield { id: 'b', reason: 'dos' };
+    });
+    const it = rerankStream(
+      llm,
+      'm',
+      profile,
+      [proc('a'), proc('b')],
+      15,
+    ).elements[Symbol.asyncIterator]();
+    expect(await it.next()).toEqual({
+      done: false,
+      value: { id: 'a', reason: 'uno' },
+    });
+    expect(released).toBe(false);
+    release();
+    expect(await it.next()).toEqual({
+      done: false,
+      value: { id: 'b', reason: 'dos' },
+    });
+    expect((await it.next()).done).toBe(true);
+  });
+
+  it('rerankStream drops non-candidates and repeats while streaming', async () => {
+    const { llm } = fakeLlm([
+      { id: 'x', reason: 'inventado' },
+      { id: 'a', reason: '  primera  ' },
+      { id: 'a', reason: 'segunda' },
+      { id: 'b', reason: 'ñ'.repeat(300) },
+    ]);
+    const out = await collect(
+      rerankStream(llm, 'm', profile, [proc('a'), proc('b')], 15).elements,
+    );
+    expect(out.map((m) => m.id)).toEqual(['a', 'b']);
+    expect(out[0].reason).toBe('primera');
+    expect(Array.from(out[1].reason)).toHaveLength(140);
+  });
+
+  it('rerankStream stops after limit', async () => {
+    let pulled = 0;
+    let closed = false;
+    const { llm } = fakeStreamLlm(async function* () {
+      try {
+        for (const id of ['a', 'x', 'b', 'c']) {
+          pulled++;
+          yield { id, reason: id };
+        }
+      } finally {
+        closed = true;
+      }
+    });
+    const out = await collect(
+      rerankStream(llm, 'm', profile, [proc('a'), proc('b'), proc('c')], 2)
+        .elements,
+    );
+    expect(out.map((m) => m.id)).toEqual(['a', 'b']);
+    expect(pulled).toBe(3);
+    expect(closed).toBe(true);
   });
 });
