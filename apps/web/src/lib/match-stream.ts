@@ -16,9 +16,11 @@ export async function* readMatchStream(
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  let finished = false;
   try {
     for (;;) {
       const { done, value } = await reader.read();
+      finished = done;
       buffer += decoder.decode(value, { stream: !done });
       const lines = buffer.split('\n');
       buffer = done ? '' : lines.pop()!;
@@ -26,6 +28,8 @@ export async function* readMatchStream(
       if (done) return;
     }
   } finally {
+    // An early stop or a bad line must close the response, so the API aborts its LLM call.
+    if (!finished) await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }

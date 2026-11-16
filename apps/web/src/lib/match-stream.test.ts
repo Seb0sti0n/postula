@@ -58,4 +58,31 @@ describe('readMatchStream', () => {
       /unknown/i,
     );
   });
+
+  it('parses a last line without a newline and CRLF line ends', async () => {
+    expect(
+      await collect(
+        streamOf(
+          '{"type":"match","id":"a","reason":"x"}\r\n{"type":"done","degraded":false}',
+        ),
+      ),
+    ).toEqual([
+      { type: 'match', id: 'a', reason: 'x' },
+      { type: 'done', degraded: false },
+    ]);
+  });
+
+  it('cancels the response when the consumer stops early', async () => {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(enc.encode('{"type":"done","degraded":false}\n'));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    for await (const _ of readMatchStream(body)) break;
+    expect(cancelled).toBe(true);
+  });
 });

@@ -44,6 +44,12 @@ describe('reduceMatch', () => {
     ]);
   });
 
+  it('a repeated match id is shown once', () => {
+    const match = { type: 'match', id: 'p0', reason: 'r' } as const;
+    const state = reduceMatch(reduceMatch(ranking(3), match), match);
+    expect(state.shown).toHaveLength(1);
+  });
+
   it('a match for an unknown id is ignored', () => {
     const s = reduceMatch(ranking(2), { type: 'match', id: 'zz', reason: 'r' });
     expect(s.shown).toEqual([]);
