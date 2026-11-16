@@ -1,0 +1,142 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { USER_AGENT } from '../secop/secop.client.js';
+import { MIN_TEXT_CHARS, chunkPages } from './chunks.js';
+import {
+  DocumentsRepository,
+  type DocumentRow,
+  type DocumentStatus,
+} from './documents.repository.js';
+import { readPdfPages } from './pdf-text.js';
+
+export const MAX_DOCS_PER_PROCESS = 8;
+export const MAX_PDF_BYTES = 25 * 1024 * 1024;
+const MAX_TOTAL_BYTES = 60 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 60_000;
+const PLIEGO =
+  /pliego|invitaci[oó]n|condiciones|estudios? previos?|t[eé]rminos|anexo t[eé]cnico/i;
+
+/** Listed PDFs worth reading: pliego-like names first, then newest; capped by count and total size. */
+export function pickDocuments(rows: DocumentRow[]): DocumentRow[] {
+  const candidates = rows
+    .filter(
+      (r) =>
+        r.status === 'listed' &&
+        r.extension === 'pdf' &&
+        (r.sizeBytes ?? 0) <= MAX_PDF_BYTES,
+    )
+    .sort(
+      (a, b) =>
+        Number(PLIEGO.test(b.name)) - Number(PLIEGO.test(a.name)) ||
+        (b.uploadedAt?.getTime() ?? 0) - (a.uploadedAt?.getTime() ?? 0),
+    );
+  const picked: DocumentRow[] = [];
+  let total = 0;
+  for (const r of candidates) {
+    if (picked.length === MAX_DOCS_PER_PROCESS) break;
+    if (total + (r.sizeBytes ?? 0) > MAX_TOTAL_BYTES) continue;
+    total += r.sizeBytes ?? 0;
+    picked.push(r);
+  }
+  return picked;
+}
+
+class TooLargeError extends Error {}
+
+@Injectable()
+export class DocumentFetchService {
+  private readonly log = new Logger(DocumentFetchService.name);
+  private readonly queued = new Set<string>();
+  private readonly scheduling = new Set<Promise<unknown>>();
+  private tail: Promise<void> = Promise.resolve();
+
+  constructor(
+    private readonly repo: DocumentsRepository,
+    private readonly fetchFn: typeof fetch = fetch,
+    private readonly minTextChars: number = MIN_TEXT_CHARS,
+  ) {}
+
+  /** Fire and forget: reads the process's likely pliegos, one download at a time process-wide. */
+  schedule(portfolioId: string): void {
+    const p = this.enqueue(portfolioId)
+      .catch((err) => this.log.warn(`schedule ${portfolioId}: ${String(err)}`))
+      .finally(() => this.scheduling.delete(p));
+    this.scheduling.add(p);
+  }
+
+  /** Resolves when everything queued so far is done. */
+  async idle(): Promise<void> {
+    await Promise.all(this.scheduling);
+    await this.tail;
+  }
+
+  async ingest(documentId: string, bytes: Uint8Array): Promise<DocumentStatus> {
+    const pages = await readPdfPages(bytes);
+    const chunks = chunkPages(pages);
+    const total = chunks.reduce((n, c) => n + c.text.length, 0);
+    if (total < this.minTextChars) {
+      await this.repo.setStatus(documentId, 'no-text', { pages: pages.length });
+      return 'no-text';
+    }
+    await this.repo.replaceChunks(documentId, chunks);
+    await this.repo.setStatus(documentId, 'parsed', { pages: pages.length });
+    return 'parsed';
+  }
+
+  private async enqueue(portfolioId: string): Promise<void> {
+    const rows = await this.repo.listForProcess(portfolioId, null);
+    for (const r of rows) {
+      if (r.status === 'listed' && (r.sizeBytes ?? 0) > MAX_PDF_BYTES) {
+        await this.repo.setStatus(r.id, 'too-large');
+      }
+    }
+    // No await between the filter and the add, so two visitors cannot both queue a document.
+    const picked = pickDocuments(rows).filter((r) => !this.queued.has(r.id));
+    for (const r of picked) this.queued.add(r.id);
+    for (const r of picked) await this.repo.setStatus(r.id, 'pending');
+    for (const r of picked) {
+      this.tail = this.tail.then(() => this.download(r));
+    }
+  }
+
+  /** Never throws: the queue must keep going. */
+  private async download(row: DocumentRow): Promise<void> {
+    try {
+      const bytes = await this.fetchBytes(row.url ?? '');
+      await this.ingest(row.id, bytes);
+    } catch (err) {
+      const tooLarge = err instanceof TooLargeError;
+      this.log.warn(`document ${row.id}: ${String(err)}`);
+      await this.repo
+        .setStatus(row.id, tooLarge ? 'too-large' : 'failed', {
+          error: tooLarge
+            ? undefined
+            : String(err instanceof Error ? err.message : err).slice(0, 300),
+        })
+        .catch(() => {});
+    } finally {
+      this.queued.delete(row.id);
+    }
+  }
+
+  private async fetchBytes(url: string): Promise<Uint8Array> {
+    const res = await this.fetchFn(url, {
+      headers: { 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const parts: Uint8Array[] = [];
+    let size = 0;
+    const reader = res.body?.getReader();
+    for (;;) {
+      const { done, value } = (await reader?.read()) ?? { done: true };
+      if (done) break;
+      size += value.length;
+      if (size > MAX_PDF_BYTES) {
+        await reader?.cancel();
+        throw new TooLargeError();
+      }
+      parts.push(value);
+    }
+    return new Uint8Array(Buffer.concat(parts));
+  }
+}

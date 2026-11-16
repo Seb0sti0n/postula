@@ -2,10 +2,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { DB, type Db } from '../db/db.module.js';
 import {
+  documentChunks,
   documentListings,
   documents,
   type DocumentStatus,
 } from '../db/schema.js';
+import type { Chunk } from './chunks.js';
 import type { DocumentRef } from './secop-documents.client.js';
 
 export type DocumentRow = typeof documents.$inferSelect;
@@ -105,5 +107,18 @@ export class DocumentsRepository {
       .update(documents)
       .set({ status, pages: extra.pages ?? null, error: extra.error ?? null })
       .where(eq(documents.id, id));
+  }
+
+  async replaceChunks(documentId: string, chunks: Chunk[]): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .delete(documentChunks)
+        .where(eq(documentChunks.documentId, documentId));
+      for (let i = 0; i < chunks.length; i += 500) {
+        await tx
+          .insert(documentChunks)
+          .values(chunks.slice(i, i + 500).map((c) => ({ documentId, ...c })));
+      }
+    });
   }
 }

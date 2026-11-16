@@ -1,0 +1,159 @@
+import { readFileSync } from 'node:fs';
+import { documents, documentChunks } from '../db/schema.js';
+import { eq } from 'drizzle-orm';
+import type { Db } from '../db/db.module.js';
+import { openTestDb } from '../../test/test-db.js';
+import { USER_AGENT } from '../secop/secop.client.js';
+import { DocumentsRepository } from './documents.repository.js';
+import { DocumentFetchService } from './document-fetch.service.js';
+
+const fixture = (name: string) =>
+  new Uint8Array(
+    readFileSync(new URL(`../../test/fixtures/${name}`, import.meta.url)),
+  );
+
+const ref = (id: string, extra: Partial<Record<string, unknown>> = {}) => ({
+  id,
+  name: `${id}.pdf`,
+  extension: 'pdf',
+  sizeBytes: 10,
+  uploadedAt: new Date('2026-09-03T05:00:00Z'),
+  url: `https://secop.test/${id}`,
+  ...extra,
+});
+
+const pdfResponse = (bytes: Uint8Array) => new Response(bytes as BodyInit);
+
+describe('DocumentFetchService', () => {
+  let db: Db;
+  let repo: DocumentsRepository;
+  beforeAll(async () => {
+    db = await openTestDb();
+    repo = new DocumentsRepository(db);
+  });
+  beforeEach(async () => {
+    await db.delete(documents);
+  });
+  afterAll(async () => {
+    await db.$client.end();
+  });
+
+  const statusOf = async (id: string) =>
+    (await db.select().from(documents).where(eq(documents.id, id)))[0];
+
+  it('parses a listed PDF and stores its chunks', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    const fetchFn = vi.fn(async () => pdfResponse(fixture('two-pages.pdf')));
+    // the fixture is shorter than the real threshold
+    const service = new DocumentFetchService(repo, fetchFn as never, 10);
+    service.schedule('P1');
+    await service.idle();
+    const parsed = await statusOf('d1');
+    expect(parsed.status).toBe('parsed');
+    expect(parsed.pages).toBe(2);
+    const chunks = await db
+      .select()
+      .from(documentChunks)
+      .where(eq(documentChunks.documentId, 'd1'));
+    expect(chunks.map((c) => c.page).sort((a, b) => a - b)).toEqual([1, 2]);
+  });
+
+  it('an HTML answer marks the document failed', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    const fetchFn = vi.fn(
+      async () => new Response('<html>login</html>', { status: 200 }),
+    );
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    const row = await statusOf('d1');
+    expect(row.status).toBe('failed');
+    expect(row.error).toBeTruthy();
+  });
+
+  it('a scanned PDF is no-text', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    const fetchFn = vi.fn(async () => pdfResponse(fixture('no-text.pdf')));
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    expect((await statusOf('d1')).status).toBe('no-text');
+    expect(await db.select().from(documentChunks)).toHaveLength(0);
+  });
+
+  it('a body over 25 MB is too-large', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    const big = new Uint8Array(25 * 1024 * 1024 + 1);
+    const fetchFn = vi.fn(async () => pdfResponse(big));
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    expect((await statusOf('d1')).status).toBe('too-large');
+  });
+
+  it('picks the pliego before other PDFs and at most 8', async () => {
+    const refs = Array.from({ length: 10 }, (_, i) =>
+      ref(`d${i}`, {
+        name: `anexo${i}.pdf`,
+        uploadedAt: new Date(Date.UTC(2026, 8, 1 + i)),
+      }),
+    );
+    refs.push(
+      ref('pliego', {
+        name: 'Pliego de condiciones.pdf',
+        uploadedAt: new Date('2020-01-01'),
+      }),
+    );
+    await repo.upsertListed('P1', refs);
+    const fetchFn = vi.fn(async (_url: string) => new Response('x'));
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    const rows = await repo.listForProcess('P1', null);
+    const touched = rows.filter((r) => r.status !== 'listed');
+    expect(touched).toHaveLength(8);
+    expect(touched.map((r) => r.id)).toContain('pliego');
+    expect(fetchFn.mock.calls[0]![0]).toBe('https://secop.test/pliego');
+    expect(fetchFn).toHaveBeenCalledTimes(8);
+  });
+
+  it('two schedules for the same process download each document once', async () => {
+    await repo.upsertListed('P1', [ref('d1'), ref('d2')]);
+    const fetchFn = vi.fn(async () => pdfResponse(fixture('no-text.pdf')));
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    service.schedule('P1');
+    await service.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('downloads run one at a time', async () => {
+    await repo.upsertListed('P1', [ref('d1'), ref('d2')]);
+    await repo.upsertListed('P2', [ref('d3')]);
+    let active = 0;
+    let peak = 0;
+    const fetchFn = vi.fn(async () => {
+      active++;
+      peak = Math.max(peak, active);
+      await new Promise((r) => setTimeout(r, 20));
+      active--;
+      return pdfResponse(fixture('no-text.pdf'));
+    });
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    service.schedule('P2');
+    await service.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+    expect(peak).toBe(1);
+  });
+
+  it('sends the honest user agent', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    const fetchFn = vi.fn(async () => pdfResponse(fixture('no-text.pdf')));
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    const init = (fetchFn.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(init.headers).toEqual({ 'User-Agent': USER_AGENT });
+  });
+});

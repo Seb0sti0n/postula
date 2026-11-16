@@ -130,3 +130,26 @@ export const documentListings = pgTable('document_listings', {
   listedAt: timestamp('listed_at', { withTimezone: true }),
   failedAt: timestamp('failed_at', { withTimezone: true }),
 });
+
+/** A page-numbered slice of a document's text, searchable in Spanish. */
+export const documentChunks = pgTable(
+  'document_chunks',
+  {
+    id: serial('id').primaryKey(),
+    documentId: text('document_id')
+      .notNull()
+      .references(() => documents.id, { onDelete: 'cascade' }),
+    /** 1-based. */
+    page: integer('page').notNull(),
+    /** Position across the whole document. */
+    ord: integer('ord').notNull(),
+    text: text('text').notNull(),
+    search: tsvector('search').generatedAlwaysAs(
+      sql`to_tsvector('spanish', text)`,
+    ),
+  },
+  (table) => [
+    index('document_chunks_document_idx').on(table.documentId),
+    index('document_chunks_search_idx').using('gin', table.search),
+  ],
+);
