@@ -17,7 +17,7 @@ You need Node 22 or newer, pnpm 12 and Docker.
 ```bash
 cp .env.example .env
 docker volume create spike-ollama            # holds the embedding model; kept outside Compose so it survives `down -v`
-docker compose up -d                         # Postgres 17 + pgvector on 5432, Ollama on 11434
+docker compose up -d                         # Postgres 18 + pgvector on 5432, Ollama on 11434
 docker compose exec ollama ollama pull bge-m3   # 1.2 GB, once
 pnpm install
 pnpm db:migrate

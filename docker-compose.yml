@@ -1,6 +1,6 @@
 services:
   db:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:pg18
     ports:
       # Set DB_PORT when 5432 is already taken by a local Postgres.
       - "${DB_PORT:-5432}:5432"
