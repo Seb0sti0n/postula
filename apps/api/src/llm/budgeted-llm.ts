@@ -8,6 +8,7 @@ import type {
   LlmRequest,
   LlmResult,
   LlmStream,
+  LlmTextRequest,
 } from './llm.js';
 import { MAX_OUTPUT_TOKENS } from './llm.js';
 import { costUsd } from './prices.js';
@@ -22,9 +23,9 @@ export class LlmBudgetExhaustedError extends Error {
 type Usage = LlmResult<unknown>['usage'];
 
 /** What a started call that reported nothing may have cost: about 3 characters per token in, the cap out. */
-function worstCase(request: LlmArrayRequest<unknown>): Usage {
+function worstCase(inputChars: number): Usage {
   return {
-    inputTokens: Math.ceil((request.system.length + request.prompt.length) / 3),
+    inputTokens: Math.ceil(inputChars / 3),
     outputTokens: MAX_OUTPUT_TOKENS,
   };
 }
@@ -60,10 +61,30 @@ export class BudgetedLlm implements Llm {
   }
 
   streamArray<T>(request: LlmArrayRequest<T>): LlmStream<T> {
+    return this.budgeted(
+      request,
+      request.system.length + request.prompt.length,
+      () => this.inner.streamArray(request),
+    );
+  }
+
+  streamText(request: LlmTextRequest): LlmStream<string> {
+    const chars = request.messages.reduce(
+      (sum, m) => sum + m.content.length,
+      request.system.length,
+    );
+    return this.budgeted(request, chars, () => this.inner.streamText(request));
+  }
+
+  /** Budget check, recording and worst-case booking shared by every stream kind. */
+  private budgeted<T>(
+    request: { model: string; schemaName: string; signal?: AbortSignal },
+    inputChars: number,
+    open: () => LlmStream<T>,
+  ): LlmStream<T> {
     // shortcut: usage stays pending if the consumer never pulls; nothing was spent then.
     let settle!: (usage: Usage) => void;
     const usage = new Promise<Usage>((resolve) => (settle = resolve));
-    const inner = this.inner;
     const check = () => this.assertWithinBudget();
     const record = (used: Usage) =>
       this.record(request.model, request.schemaName, used);
@@ -74,7 +95,7 @@ export class BudgetedLlm implements Llm {
         settle({ inputTokens: 0, outputTokens: 0 });
         throw error;
       }
-      const stream = inner.streamArray(request);
+      const stream = open();
       let completed = false;
       let failed = false;
       let started = false;
@@ -95,7 +116,7 @@ export class BudgetedLlm implements Llm {
         // A failure before the first element is not billed, so it books nothing.
         const abandoned = started || !failed || request.signal?.aborted;
         if (completed || reported) await record(used);
-        else if (abandoned) await record(worstCase(request));
+        else if (abandoned) await record(worstCase(inputChars));
         settle(used);
       }
     }

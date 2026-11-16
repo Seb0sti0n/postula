@@ -13,7 +13,7 @@ import { LlmCacheMissError } from '../llm/file-cached-llm.js';
 import { LLM, type Llm } from '../llm/llm.js';
 import { expandTerms } from './expand.js';
 import { fuse } from './fusion.js';
-import { LlmQuota, quotaKey } from './llm-quota.js';
+import { LlmQuota, MATCH_QUOTA, quotaKey } from './llm-quota.js';
 import { MatchCache, matchCacheKey, type CachedMatch } from './match-cache.js';
 import { toView, type DegradedCause, type MatchEvent } from './match-events.js';
 import type { CompanyProfile } from './profile.js';
@@ -47,7 +47,7 @@ export class MatchingService {
     @Inject(LLM) private readonly llm: Llm | null,
     // Absent in the eval, which must neither cache nor meter.
     @Inject(MatchCache) @Optional() private readonly cache?: MatchCache,
-    @Inject(LlmQuota) @Optional() private readonly quota?: LlmQuota,
+    @Inject(MATCH_QUOTA) @Optional() private readonly quota?: LlmQuota,
   ) {}
 
   /**

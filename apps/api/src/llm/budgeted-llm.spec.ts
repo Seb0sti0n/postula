@@ -22,6 +22,17 @@ const arrayRequest = {
   schemaName: 'things',
 };
 
+const textRequest = {
+  model: MODEL,
+  system: 's',
+  messages: [
+    { role: 'user' as const, content: 'a' },
+    { role: 'assistant' as const, content: 'b' },
+    { role: 'user' as const, content: 'c'.repeat(2996) },
+  ],
+  schemaName: 'ProcessChat',
+};
+
 describe('BudgetedLlm', () => {
   let db: Db;
   const calls: string[] = [];
@@ -32,6 +43,17 @@ describe('BudgetedLlm', () => {
         object: 'x' as never,
         usage: { inputTokens: 1_000_000, outputTokens: 1_000_000 },
       };
+    },
+    streamText() {
+      calls.push('text');
+      async function* source() {
+        yield 'a';
+        yield 'b';
+      }
+      return llmStream(source(), async () => ({
+        inputTokens: 1_000_000,
+        outputTokens: 0,
+      }));
     },
     streamArray() {
       calls.push('stream');
@@ -192,6 +214,38 @@ describe('BudgetedLlm', () => {
       for await (const _ of stream.elements);
     }).rejects.toThrow('overloaded');
     expect(await db.select().from(llmCalls)).toHaveLength(0);
+  });
+
+  it('records a completed text stream', async () => {
+    const stream = make().streamText(textRequest);
+    for await (const _ of stream.elements);
+    await stream.usage;
+    const rows = await db.select().from(llmCalls);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].purpose).toBe('ProcessChat');
+    expect(Number(rows[0].costUsd)).toBeCloseTo(0.1, 6);
+  });
+
+  it('refuses a text stream over budget on the first pull', async () => {
+    await seed('9.00', '2026-11-10T00:00:00Z');
+    const stream = make().streamText(textRequest);
+    await expect(
+      stream.elements[Symbol.asyncIterator]().next(),
+    ).rejects.toBeInstanceOf(LlmBudgetExhaustedError);
+    expect(calls).toEqual([]);
+  });
+
+  it('books an estimate for an abandoned text stream counting every message', async () => {
+    const stream = make().streamText(textRequest);
+    for await (const _ of stream.elements) break;
+    await stream.usage;
+    const rows = await db.select().from(llmCalls);
+    expect(rows).toHaveLength(1);
+    // (1 system + 1 + 1 + 2996) / 3 characters per token; output at the cap.
+    expect(rows[0]).toMatchObject({
+      inputTokens: 1000,
+      outputTokens: MAX_OUTPUT_TOKENS,
+    });
   });
 
   it('refuses a stream over budget on the first pull', async () => {

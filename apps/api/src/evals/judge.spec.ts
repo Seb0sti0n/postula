@@ -54,6 +54,7 @@ function fakeLlm(mangle: (ids: string[], call: number) => string[] = (i) => i) {
   const requests: LlmRequest<Answer>[] = [];
   const llm: Llm = {
     streamArray: notStreamed,
+    streamText: notStreamed,
     generateObject: vi.fn(async (request: LlmRequest<unknown>) => {
       requests.push(request as LlmRequest<Answer>);
       const ids = mangle(idsIn(request.prompt), requests.length);
@@ -180,6 +181,7 @@ describe('judgePool', () => {
     const requests: unknown[] = [];
     const llm: Llm = {
       streamArray: notStreamed,
+      streamText: notStreamed,
       generateObject: vi.fn(async (request: LlmRequest<unknown>) => {
         requests.push(request);
         const rationale = requests.length === 1 ? '' : 'Sí.';

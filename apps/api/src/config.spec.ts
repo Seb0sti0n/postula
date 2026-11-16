@@ -63,6 +63,18 @@ describe('loadConfig', () => {
     }
   });
 
+  it('defaults 30 chat messages per connection', () => {
+    expect(loadConfig(env).llmChatMessagesPerIpPerDay).toBe(30);
+  });
+
+  it('rejects a chat limit that is not a positive integer', () => {
+    for (const value of ['0', '-3', '1.5', 'abc']) {
+      expect(() =>
+        loadConfig({ ...env, LLM_CHAT_MESSAGES_PER_IP_PER_DAY: value }),
+      ).toThrow('LLM_CHAT_MESSAGES_PER_IP_PER_DAY');
+    }
+  });
+
   it('reads TRUST_PROXY strictly, empty meaning false', () => {
     expect(loadConfig({ ...env, TRUST_PROXY: '' }).trustProxy).toBe(false);
     expect(loadConfig({ ...env, TRUST_PROXY: 'false' }).trustProxy).toBe(false);

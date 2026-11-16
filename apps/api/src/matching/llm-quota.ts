@@ -1,6 +1,8 @@
-import { Injectable } from '@nestjs/common';
-import { config } from '../config.js';
 import { bogotaNowFloating } from '../secop/normalize.js';
+
+/** Injection tokens: one LlmQuota per purpose, each with its own daily limit. */
+export const MATCH_QUOTA = Symbol('MATCH_QUOTA');
+export const CHAT_QUOTA = Symbol('CHAT_QUOTA');
 
 /** IPv4 as is, IPv6 by its /64 (the first four groups), a missing address as one shared key. */
 export function quotaKey(ip: string | undefined): string {
@@ -22,11 +24,12 @@ export function quotaKey(ip: string | undefined): string {
 }
 
 /**
- * Caps how many LLM-backed searches one client may start per Bogota calendar day.
+ * Caps how many LLM-backed requests (searches, chat messages) one client may start per Bogota calendar day.
  * shortcut: in-memory, resets on restart and is per process; move to Postgres if the API runs more than one instance.
  */
-@Injectable()
 export class LlmQuota {
+  constructor(private readonly limit: number) {}
+
   private day = '';
   private readonly taken = new Map<string, number>();
 
@@ -38,7 +41,7 @@ export class LlmQuota {
       this.taken.clear();
     }
     const used = this.taken.get(clientKey) ?? 0;
-    if (used >= config.llmMatchesPerIpPerDay) return false;
+    if (used >= this.limit) return false;
     this.taken.set(clientKey, used + 1);
     return true;
   }

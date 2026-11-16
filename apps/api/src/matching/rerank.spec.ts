@@ -31,6 +31,9 @@ type Match = { id: string; reason: string };
 function fakeStreamLlm(elements: () => AsyncIterable<Match>) {
   const calls: LlmArrayRequest<unknown>[] = [];
   const llm: Llm = {
+    streamText() {
+      throw new Error('the re-rank streams arrays');
+    },
     generateObject() {
       throw new Error('the re-rank streams');
     },
@@ -258,6 +261,9 @@ describe('rerankStream abort', () => {
       value: undefined,
     }));
     const llm: Llm = {
+      streamText() {
+        throw new Error('the re-rank streams arrays');
+      },
       generateObject() {
         throw new Error('the re-rank streams');
       },

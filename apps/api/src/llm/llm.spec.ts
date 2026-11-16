@@ -179,4 +179,54 @@ describe('AiSdkLlm', () => {
       expect(streamText.mock.calls[0][0].abortSignal.aborted).toBe(false);
     });
   });
+
+  describe('streamText', () => {
+    const textRequest = {
+      model: 'claude-haiku-5-5',
+      system: 'sys',
+      messages: [
+        { role: 'user' as const, content: 'hola' },
+        { role: 'assistant' as const, content: 'qué tal' },
+        { role: 'user' as const, content: 'ok' },
+      ],
+      schemaName: 'ProcessChat',
+    };
+    async function* deltas(...parts: string[]) {
+      yield* parts;
+    }
+
+    beforeEach(() => streamText.mockReset());
+
+    it('streamText yields deltas and settles usage', async () => {
+      streamText.mockReturnValue({
+        textStream: deltas('Ho', 'la'),
+        usage: Promise.resolve({ inputTokens: 5, outputTokens: 2 }),
+      });
+      const stream = new AiSdkLlm('key').streamText(textRequest);
+      const out: string[] = [];
+      for await (const d of stream.elements) out.push(d);
+      expect(out).toEqual(['Ho', 'la']);
+      expect(await stream.usage).toEqual({ inputTokens: 5, outputTokens: 2 });
+      const [args] = streamText.mock.calls[0];
+      expect(args.system).toBe('sys');
+      expect(args.messages).toEqual(textRequest.messages);
+    });
+
+    it('streamText passes maxOutputTokens and aborts on signal', async () => {
+      streamText.mockReturnValue({
+        textStream: deltas('a', 'b'),
+        usage: new Promise(() => {}),
+      });
+      const controller = new AbortController();
+      new AiSdkLlm('key').streamText({
+        ...textRequest,
+        signal: controller.signal,
+      });
+      const [args] = streamText.mock.calls[0];
+      expect(args.maxOutputTokens).toBe(8000);
+      expect(args.abortSignal.aborted).toBe(false);
+      controller.abort();
+      expect(args.abortSignal.aborted).toBe(true);
+    });
+  });
 });

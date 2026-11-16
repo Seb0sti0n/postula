@@ -13,6 +13,9 @@ const profile: CompanyProfile = {
 function fakeLlm(terms: string[]) {
   const calls: LlmRequest<unknown>[] = [];
   const llm: Llm = {
+    streamText() {
+      throw new Error('expansion does not stream');
+    },
     streamArray() {
       throw new Error('expansion does not stream');
     },

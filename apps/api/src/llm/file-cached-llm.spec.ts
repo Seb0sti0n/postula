@@ -9,7 +9,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { FileCachedLlm, LlmCacheMissError } from './file-cached-llm.js';
-import type { Llm, LlmArrayRequest, LlmRequest, LlmStream } from './llm.js';
+import type {
+  Llm,
+  LlmArrayRequest,
+  LlmRequest,
+  LlmStream,
+  LlmTextRequest,
+} from './llm.js';
 
 const schema = z.object({ answer: z.string() });
 const request: LlmRequest<{ answer: string }> = {
@@ -27,6 +33,13 @@ const arrayRequest: LlmArrayRequest<{ id: string }> = {
   prompt: 'p',
   element,
   schemaName: 'Item',
+};
+
+const textRequest: LlmTextRequest = {
+  model: 'm',
+  system: 's',
+  messages: [{ role: 'user', content: 'hola' }],
+  schemaName: 'ProcessChat',
 };
 
 /** A fake stream of `items`; throws after `failAfter` elements when given. */
@@ -53,6 +66,7 @@ describe('FileCachedLlm', () => {
   let inner: Llm & {
     generateObject: ReturnType<typeof vi.fn>;
     streamArray: ReturnType<typeof vi.fn>;
+    streamText: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -62,6 +76,7 @@ describe('FileCachedLlm', () => {
         object: { answer: 'yes' },
         usage: { inputTokens: 7, outputTokens: 3 },
       }),
+      streamText: vi.fn(() => streamOf(['Ho', 'la'])),
       streamArray: vi.fn(
         () => streamOf([{ id: 'a' }, { id: 'b' }]) as LlmStream<never>,
       ),
@@ -147,6 +162,24 @@ describe('FileCachedLlm', () => {
       expect(error.message).toContain(file);
       expect(error.message).toMatch(/delete/i);
       expect(inner.generateObject).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('streamText', () => {
+    it('replays recorded deltas offline', async () => {
+      const first = new FileCachedLlm(inner, dir).streamText(textRequest);
+      expect(await collect(first.elements)).toEqual(['Ho', 'la']);
+      const replay = new FileCachedLlm(null, dir).streamText(textRequest);
+      expect(await collect(replay.elements)).toEqual(['Ho', 'la']);
+      expect(await replay.usage).toEqual({ inputTokens: 7, outputTokens: 3 });
+      expect(inner.streamText).toHaveBeenCalledTimes(1);
+    });
+
+    it('a text cache miss offline throws LlmCacheMissError', async () => {
+      const stream = new FileCachedLlm(null, dir).streamText(textRequest);
+      await expect(collect(stream.elements)).rejects.toBeInstanceOf(
+        LlmCacheMissError,
+      );
     });
   });
 

@@ -10,6 +10,8 @@ import { DB, type Db } from '../src/db/db.module.js';
 import { matchCache, processes } from '../src/db/schema.js';
 import { EMBEDDER } from '../src/embeddings/embedder.js';
 import { LLM } from '../src/llm/llm.js';
+import { LlmQuota } from '../src/matching/llm-quota.js';
+import { MATCH_QUOTA } from '../src/matching/matching.module.js';
 import { openTestDb } from './test-db.js';
 
 const unit = Array.from({ length: 1024 }, (_, i) => (i === 0 ? 1 : 0));
@@ -62,7 +64,9 @@ describe('HTTP API (e2e)', () => {
   let app: NestExpressApplication;
   let llm: ReturnType<typeof fakeLlm>;
 
-  const boot = async (opts: { hang?: boolean; trustProxy?: boolean } = {}) => {
+  const boot = async (
+    opts: { hang?: boolean; trustProxy?: boolean; quota?: number } = {},
+  ) => {
     llm = fakeLlm(opts);
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(DB)
@@ -71,6 +75,8 @@ describe('HTTP API (e2e)', () => {
       .useValue({ embed: async () => [unit] })
       .overrideProvider(LLM)
       .useValue(llm.llm)
+      .overrideProvider(MATCH_QUOTA)
+      .useValue(new LlmQuota(opts.quota ?? config.llmMatchesPerIpPerDay))
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app, { trustProxy: opts.trustProxy ?? false });
@@ -192,46 +198,40 @@ describe('HTTP API (e2e)', () => {
   });
 
   it('requests from different IPs have separate quotas', async () => {
-    const before = config.llmMatchesPerIpPerDay;
-    config.llmMatchesPerIpPerDay = 1;
-    try {
-      await boot({ trustProxy: true });
-      // Distinct profiles, so the daily match cache never serves the repeat.
-      const done = async (ip: string, description: string) => {
-        const res = await request(app.getHttpServer())
-          .post('/api/matches')
-          .set('X-Forwarded-For', ip)
-          .send({ ...profile, description })
-          .buffer(true)
-          .parse((r, cb) => {
-            let data = '';
-            r.setEncoding('utf8');
-            r.on('data', (c) => (data += c));
-            r.on('end', () => cb(null, data));
-          });
-        return lines(res.body as unknown as string).at(-1);
-      };
-      expect(await done('10.0.0.1', 'uno')).toEqual({
-        type: 'done',
-        degraded: false,
-      });
-      expect(await done('10.0.0.1', 'dos')).toEqual({
-        type: 'done',
-        degraded: true,
-        cause: 'rate-limit',
-      });
-      // Only the hop our one proxy appended counts; a client-supplied entry is ignored.
-      expect(await done('10.0.0.9, 10.0.0.1', 'cuatro')).toEqual({
-        type: 'done',
-        degraded: true,
-        cause: 'rate-limit',
-      });
-      expect(await done('10.0.0.2', 'tres')).toEqual({
-        type: 'done',
-        degraded: false,
-      });
-    } finally {
-      config.llmMatchesPerIpPerDay = before;
-    }
+    await boot({ trustProxy: true, quota: 1 });
+    // Distinct profiles, so the daily match cache never serves the repeat.
+    const done = async (ip: string, description: string) => {
+      const res = await request(app.getHttpServer())
+        .post('/api/matches')
+        .set('X-Forwarded-For', ip)
+        .send({ ...profile, description })
+        .buffer(true)
+        .parse((r, cb) => {
+          let data = '';
+          r.setEncoding('utf8');
+          r.on('data', (c) => (data += c));
+          r.on('end', () => cb(null, data));
+        });
+      return lines(res.body as unknown as string).at(-1);
+    };
+    expect(await done('10.0.0.1', 'uno')).toEqual({
+      type: 'done',
+      degraded: false,
+    });
+    expect(await done('10.0.0.1', 'dos')).toEqual({
+      type: 'done',
+      degraded: true,
+      cause: 'rate-limit',
+    });
+    // Only the hop our one proxy appended counts; a client-supplied entry is ignored.
+    expect(await done('10.0.0.9, 10.0.0.1', 'cuatro')).toEqual({
+      type: 'done',
+      degraded: true,
+      cause: 'rate-limit',
+    });
+    expect(await done('10.0.0.2', 'tres')).toEqual({
+      type: 'done',
+      degraded: false,
+    });
   });
 });

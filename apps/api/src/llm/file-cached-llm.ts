@@ -7,21 +7,23 @@ import {
   llmStream,
   type Llm,
   type LlmArrayRequest,
+  type LlmMessage,
   type LlmRequest,
   type LlmResult,
   type LlmStream,
+  type LlmTextRequest,
 } from './llm.js';
 
 /** File name (without .json) under which an answer to `request` is recorded. */
-export function llmCacheKey(request: {
-  model: string;
-  system: string;
-  prompt: string;
-  schemaName: string;
-}): string {
-  const { model, system, prompt, schemaName } = request;
+export function llmCacheKey(
+  request: { model: string; system: string; schemaName: string } & (
+    { prompt: string } | { messages: LlmMessage[] }
+  ),
+): string {
+  const { model, system, schemaName } = request;
+  const input = 'messages' in request ? request.messages : request.prompt;
   return createHash('sha256')
-    .update(JSON.stringify([model, system, prompt, schemaName]))
+    .update(JSON.stringify([model, system, input, schemaName]))
     .digest('hex');
 }
 
@@ -44,6 +46,11 @@ const RecordedSchema = z
 
 const RecordedArraySchema = z.object({
   elements: z.array(z.unknown()),
+  usage: z.object({ inputTokens: z.number(), outputTokens: z.number() }),
+});
+
+const RecordedTextSchema = z.object({
+  deltas: z.array(z.string()),
   usage: z.object({ inputTokens: z.number(), outputTokens: z.number() }),
 });
 
@@ -101,6 +108,38 @@ export class FileCachedLlm implements Llm {
         file,
         JSON.stringify({ model, schemaName, elements: out, usage }, null, 2) +
           '\n',
+      );
+    }
+    return llmStream(elements(), async () => usage);
+  }
+
+  /** Like streamArray: records only a stream that completes. */
+  streamText(request: LlmTextRequest): LlmStream<string> {
+    const { model, schemaName } = request;
+    const file = join(this.dir, `${llmCacheKey(request)}.json`);
+    const { inner, dir } = this;
+    let usage = { inputTokens: 0, outputTokens: 0 };
+
+    async function* elements() {
+      const recorded = readRecorded(file, RecordedTextSchema);
+      if (recorded) {
+        usage = recorded.usage;
+        yield* recorded.deltas;
+        return;
+      }
+      if (!inner) throw new LlmCacheMissError(request);
+
+      const stream = inner.streamText(request);
+      const deltas: string[] = [];
+      for await (const delta of stream.elements) {
+        deltas.push(delta);
+        yield delta;
+      }
+      usage = await stream.usage;
+      mkdirSync(dir, { recursive: true });
+      writeAtomic(
+        file,
+        JSON.stringify({ model, schemaName, deltas, usage }, null, 2) + '\n',
       );
     }
     return llmStream(elements(), async () => usage);

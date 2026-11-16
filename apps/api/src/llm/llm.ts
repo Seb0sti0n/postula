@@ -25,6 +25,18 @@ export type LlmArrayRequest<T> = {
   signal?: AbortSignal;
 };
 
+export type LlmMessage = { role: 'user' | 'assistant'; content: string };
+
+export type LlmTextRequest = {
+  model: string;
+  system: string;
+  messages: LlmMessage[];
+  /** Names the purpose in the ledger, e.g. 'ProcessChat'. */
+  schemaName: string;
+  /** Aborts the call when it fires. */
+  signal?: AbortSignal;
+};
+
 /** `usage` settles once `elements` is consumed, fails or is abandoned; it stays pending while nobody reads `elements`. */
 export type LlmStream<T> = {
   elements: AsyncIterable<T>;
@@ -34,6 +46,8 @@ export type LlmStream<T> = {
 export interface Llm {
   generateObject<T>(request: LlmRequest<T>): Promise<LlmResult<T>>;
   streamArray<T>(request: LlmArrayRequest<T>): LlmStream<T>;
+  /** Elements are text deltas. */
+  streamText(request: LlmTextRequest): LlmStream<string>;
 }
 
 type Usage = LlmResult<unknown>['usage'];
@@ -115,43 +129,73 @@ export class AiSdkLlm implements Llm {
   }
 
   streamArray<T>(request: LlmArrayRequest<T>): LlmStream<T> {
-    let failure: { error: unknown } | null = null;
-    const stopped = new AbortController();
+    const call = this.startStream(request.signal);
     const result = streamText({
       model: this.anthropic(request.model),
       system: request.system,
       prompt: request.prompt,
       maxOutputTokens: MAX_OUTPUT_TOKENS,
-      abortSignal: AbortSignal.any([
-        stopped.signal,
-        AbortSignal.timeout(this.timeoutMs),
-        ...(request.signal ? [request.signal] : []),
-      ]),
+      abortSignal: call.abortSignal,
       output: Output.array({
         element: request.element,
         name: request.schemaName,
       }),
-      // streamText reports errors here and just ends the element stream.
-      onError: (event) => {
-        failure = event;
-      },
+      onError: call.onError,
     });
     async function* elements() {
       yield* result.elementStream;
-      if (failure) throw failure.error;
+      call.throwIfFailed();
       await result.output; // a cut-off or invalid answer must not count as complete
     }
-    return llmStream(
-      elements(),
-      async () => {
-        const usage = await result.usage;
-        return {
-          inputTokens: usage.inputTokens ?? 0,
-          outputTokens: usage.outputTokens ?? 0,
-        };
+    return llmStream(elements(), () => settledUsage(result), call.stop);
+  }
+
+  streamText(request: LlmTextRequest): LlmStream<string> {
+    const call = this.startStream(request.signal);
+    const result = streamText({
+      model: this.anthropic(request.model),
+      system: request.system,
+      messages: request.messages,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+      abortSignal: call.abortSignal,
+      onError: call.onError,
+    });
+    async function* elements() {
+      yield* result.textStream;
+      call.throwIfFailed();
+    }
+    return llmStream(elements(), () => settledUsage(result), call.stop);
+  }
+
+  /** The abort wiring and error capture both streams share. */
+  private startStream(signal?: AbortSignal) {
+    let failure: { error: unknown } | null = null;
+    const stopped = new AbortController();
+    return {
+      abortSignal: AbortSignal.any([
+        stopped.signal,
+        AbortSignal.timeout(this.timeoutMs),
+        ...(signal ? [signal] : []),
+      ]),
+      // streamText reports errors here and just ends the stream.
+      onError: (event: { error: unknown }) => {
+        failure = event;
+      },
+      throwIfFailed: () => {
+        if (failure) throw failure.error;
       },
       // An abandoned stream reports zeros; BudgetedLlm books an estimate for it.
-      () => stopped.abort(),
-    );
+      stop: () => stopped.abort(),
+    };
   }
+}
+
+async function settledUsage(result: {
+  usage: PromiseLike<{ inputTokens?: number; outputTokens?: number }>;
+}): Promise<Usage> {
+  const usage = await result.usage;
+  return {
+    inputTokens: usage.inputTokens ?? 0,
+    outputTokens: usage.outputTokens ?? 0,
+  };
 }
