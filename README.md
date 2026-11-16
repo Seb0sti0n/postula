@@ -3,10 +3,11 @@
 Postula helps Colombian small and medium companies find SECOP II public procurement processes they
 can actually bid on. It is open source and under construction.
 
-What exists today is the data foundation: a NestJS service that mirrors every biddable open process
-from [datos.gov.co](https://www.datos.gov.co/) into Postgres once a day, closes the ones that
-disappear, and embeds their descriptions with BGE-M3 for search. Matching, the web app and the
-per-process chat come next. The design is in
+What exists today: a NestJS service that mirrors every biddable open process from
+[datos.gov.co](https://www.datos.gov.co/) into Postgres once a day, closes the ones that disappear,
+and embeds their descriptions with BGE-M3 for search; matching, which ranks open processes for a
+company profile and explains each match; and a Next.js web app that streams the results. The
+per-process chat comes next. The design is in
 [docs/superpowers/specs/2026-11-12-postula-design.md](docs/superpowers/specs/2026-11-12-postula-design.md)
 and what was learned about the data is in [docs/data-notes.md](docs/data-notes.md).
 
@@ -59,6 +60,16 @@ put it in `.env` to lift the limit.
 `pnpm dev` starts the API on port 3000 and the web app on port 3001; open http://localhost:3001.
 The web app forwards `/api/*` to `API_URL` (default `http://localhost:3000`), so the browser only
 talks to one origin. `pnpm test`, `pnpm lint` and `pnpm build` cover both apps.
+
+### AI ranking, budget and deploy
+
+- `ANTHROPIC_API_KEY` is optional. Without it the app runs in free mode: results are not ranked by
+  AI, and the page says so.
+- `LLM_MONTHLY_BUDGET_USD` (default 10) caps the monthly spend; calls stop at 90% of it and matching
+  falls back to free mode. `LLM_MATCHES_PER_IP_PER_DAY` limits AI searches per connection per day.
+  Also set a spend limit in the Anthropic console.
+- Behind a reverse proxy, set `TRUST_PROXY=true` so the daily limit sees each visitor's address;
+  keep the API itself private. See the comment in `.env.example`.
 
 ## How the sync behaves
 
