@@ -5,7 +5,7 @@ import type { ProcessRecord } from '../processes/processes.repository.js';
 import {
   JUDGE_CRITERION,
   JUDGE_SYSTEM,
-  estimateInputTokens,
+  estimate,
   judgeBatches,
   judgePool,
   poolFor,
@@ -118,7 +118,13 @@ describe('judgePool', () => {
   it('judges only pairs that have no label yet', async () => {
     const { llm, requests } = fakeLlm();
     const known = { p01: { relevant: false, rationale: 'No.' } };
-    const out = await judgePool(llm, 'judge-model', profile, procs(3), known);
+    const { labels: out } = await judgePool(
+      llm,
+      'judge-model',
+      profile,
+      procs(3),
+      known,
+    );
     expect(requests.flatMap((r) => idsIn(r.prompt))).toEqual(['p00', 'p02']);
     expect(Object.keys(out).sort()).toEqual(['p00', 'p01', 'p02']);
     expect(requests[0].model).toBe('judge-model');
@@ -127,7 +133,7 @@ describe('judgePool', () => {
   it('sends at most 10 processes per call', async () => {
     const { llm, requests } = fakeLlm();
     const pool = procs(23).reverse();
-    const out = await judgePool(llm, 'm', profile, pool, {});
+    const { labels: out } = await judgePool(llm, 'm', profile, pool, {});
     const sent = requests.map((r) => idsIn(r.prompt));
     expect(sent.map((ids) => ids.length)).toEqual([10, 10, 3]);
     // Id order, whatever the pool order, so a re-run sends the same prompts.
@@ -135,9 +141,21 @@ describe('judgePool', () => {
     expect(Object.keys(out)).toHaveLength(23);
   });
 
+  it('adds up the tokens of every call', async () => {
+    const { llm } = fakeLlm();
+    const { usage } = await judgePool(llm, 'm', profile, procs(23), {});
+    expect(usage).toEqual({ inputTokens: 3, outputTokens: 3 });
+  });
+
   it('retries a batch whose answer misses an id, then fails', async () => {
     const dropFirst = fakeLlm((ids, call) => (call === 1 ? ids.slice(1) : ids));
-    const out = await judgePool(dropFirst.llm, 'm', profile, procs(3), {});
+    const { labels: out } = await judgePool(
+      dropFirst.llm,
+      'm',
+      profile,
+      procs(3),
+      {},
+    );
     expect(dropFirst.requests).toHaveLength(2);
     // The retry prompt differs, so a recorded bad answer is not replayed.
     expect(dropFirst.requests[1].prompt).not.toBe(dropFirst.requests[0].prompt);
@@ -168,7 +186,7 @@ describe('judgePool', () => {
         } as never;
       }),
     };
-    const out = await judgePool(llm, 'm', profile, procs(2), {});
+    const { labels: out } = await judgePool(llm, 'm', profile, procs(2), {});
     expect(requests).toHaveLength(2);
     expect(out.p00.rationale).toBe('Sí.');
   });
@@ -196,7 +214,7 @@ describe('judgePool', () => {
       p00: { relevant: false, rationale: 'Otra cosa.' },
       gone: { relevant: true, rationale: 'Ya no está en el pool.' },
     };
-    const out = await judgePool(llm, 'm', profile, procs(2), known);
+    const { labels: out } = await judgePool(llm, 'm', profile, procs(2), known);
     expect(out.p00).toEqual({ relevant: false, rationale: 'Otra cosa.' });
     expect(out.gone).toEqual(known.gone);
     expect(out.p01).toEqual({ relevant: true, rationale: 'Sí.' });
@@ -233,11 +251,23 @@ describe('judge prompt', () => {
     expect(batch.prompt).toContain('Base price: $1.000.000 COP');
   });
 
-  it('estimates input tokens as prompt characters over 4', () => {
-    const prompts = ['a'.repeat(40), 'b'.repeat(80)];
+  it('estimates pairs, calls, input tokens and a dollar range', () => {
+    const batches = [
+      { ids: ['a', 'b', 'c'], prompt: 'a'.repeat(40) },
+      { ids: ['d'], prompt: 'b'.repeat(80) },
+    ];
     // JUDGE_SYSTEM is 1001 characters: (2 * 1001 + 120) / 4 = 530.5, rounded up. Update if the prompt changes.
     expect(JUDGE_SYSTEM).toHaveLength(1001);
-    expect(estimateInputTokens(prompts)).toBe(531);
+    // Opus: 531 input at $4/MTok, plus 300 to 3,000 output per call at $20/MTok.
+    expect(estimate('claude-opus-5-5', batches)).toEqual({
+      pairs: 4,
+      calls: 2,
+      inputTokens: 531,
+      minUsd: (531 * 4 + 2 * 300 * 20) / 1e6,
+      maxUsd: (531 * 4 + 2 * 3000 * 20) / 1e6,
+    });
+    expect(estimate('claude-opus-5-5', batches).minUsd).toBeCloseTo(0.014124);
+    expect(estimate('claude-opus-5-5', batches).maxUsd).toBeCloseTo(0.122124);
   });
 });
 

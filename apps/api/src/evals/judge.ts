@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { llmCacheKey } from '../llm/file-cached-llm.js';
-import type { Llm, LlmRequest } from '../llm/llm.js';
+import type { Llm, LlmRequest, LlmResult } from '../llm/llm.js';
+import { costUsd } from '../llm/prices.js';
 import {
   CANDIDATES,
   type MatchingService,
@@ -18,6 +19,8 @@ export type Qrels = Record<
   string,
   Record<string, { relevant: boolean; rationale: string }>
 >;
+
+type TokenUsage = LlmResult<unknown>['usage'];
 
 /** apps/api/evals, from src/evals and from the compiled dist/evals alike. */
 export const EVALS_DIR = join(import.meta.dirname, '..', '..', 'evals');
@@ -108,20 +111,42 @@ export function judgeBatches(
   return batches;
 }
 
-export function estimateInputTokens(prompts: string[]): number {
-  const chars = prompts.reduce((n, p) => n + JUDGE_SYSTEM.length + p.length, 0);
-  return Math.ceil(chars / 4);
+// Output (rationales plus the model's thinking) is unknown before the run; this range brackets it.
+export const MIN_OUTPUT_TOKENS_PER_CALL = 300;
+export const MAX_OUTPUT_TOKENS_PER_CALL = 3_000;
+
+/** What judging `batches` will cost: input tokens as prompt characters / 4, output assumed per call. */
+export function estimate(
+  model: string,
+  batches: { ids: string[]; prompt: string }[],
+) {
+  const chars = batches.reduce(
+    (n, b) => n + JUDGE_SYSTEM.length + b.prompt.length,
+    0,
+  );
+  const inputTokens = Math.ceil(chars / 4);
+  const calls = batches.length;
+  const usd = (perCall: number) =>
+    costUsd(model, { inputTokens, outputTokens: calls * perCall });
+  return {
+    pairs: batches.reduce((n, b) => n + b.ids.length, 0),
+    calls,
+    inputTokens,
+    minUsd: usd(MIN_OUTPUT_TOKENS_PER_CALL),
+    maxUsd: usd(MAX_OUTPUT_TOKENS_PER_CALL),
+  };
 }
 
-/** Judges the processes of `pool` not in `known`, 10 per call; returns `known` plus the new labels. */
+/** Judges the processes of `pool` not in `known`, 10 per call; returns `known` plus the new labels, and the tokens spent. */
 export async function judgePool(
   llm: Llm,
   model: string,
   profile: EvalProfile,
   pool: ProcessRecord[],
   known: Qrels[string],
-): Promise<Qrels[string]> {
+): Promise<{ labels: Qrels[string]; usage: TokenUsage }> {
   const labels = { ...known };
+  const usage = { inputTokens: 0, outputTokens: 0 };
   for (const { ids, prompt } of judgeBatches(profile, pool, known)) {
     const sent: LlmRequest<z.infer<typeof answerSchema>>[] = [];
     let request = prompt;
@@ -134,7 +159,10 @@ export async function judgePool(
         schemaName: 'RelevanceJudgments',
       };
       sent.push(call);
-      const { object } = await llm.generateObject(call);
+      const result = await llm.generateObject(call);
+      usage.inputTokens += result.usage.inputTokens;
+      usage.outputTokens += result.usage.outputTokens;
+      const { object } = result;
       const answered = object.judgments.map((j) => j.id);
       const valid =
         answerSchema.safeParse(object).success &&
@@ -161,7 +189,7 @@ export async function judgePool(
       request = `${prompt}\n\nYour previous answer did not list each id exactly once. Answer exactly these ids, once each: ${ids.join(', ')}.`;
     }
   }
-  return labels;
+  return { labels, usage };
 }
 
 /** qrels.json text: profiles in `profileIds` order, process ids sorted, so re-judging diffs cleanly. */

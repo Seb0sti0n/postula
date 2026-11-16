@@ -9,7 +9,9 @@ import { OllamaEmbedder } from '../embeddings/embedder.js';
 import { FileCachedEmbedder } from '../embeddings/file-cached-embedder.js';
 import {
   EVALS_DIR,
-  estimateInputTokens,
+  MAX_OUTPUT_TOKENS_PER_CALL,
+  MIN_OUTPUT_TOKENS_PER_CALL,
+  estimate,
   judgeBatches,
   judgedDescription,
   judgePool,
@@ -47,6 +49,7 @@ import type { EvalConfig } from '../evals/metrics.js';
 import { freezeSnapshot, loadSnapshot } from '../evals/snapshot.js';
 import { FileCachedLlm, LlmCacheMissError } from '../llm/file-cached-llm.js';
 import { AiSdkLlm, type Llm } from '../llm/llm.js';
+import { costUsd } from '../llm/prices.js';
 import { expandTerms } from '../matching/expand.js';
 import {
   MatchingService,
@@ -106,9 +109,9 @@ function matchingFor(
 }
 
 async function judge(): Promise<void> {
-  const estimate = flag('--estimate');
+  const estimateOnly = flag('--estimate');
   const apiKey = config.anthropicApiKey;
-  if (!estimate && !apiKey) {
+  if (!estimateOnly && !apiKey) {
     throw new Error(
       'ANTHROPIC_API_KEY is not set. Set it in .env, or run `pnpm eval judge --estimate` to see the cost first.',
     );
@@ -120,17 +123,16 @@ async function judge(): Promise<void> {
     const matching = matchingFor(db);
     // Shares its recordings with `pnpm eval run`; --estimate never calls the API.
     const llm = new FileCachedLlm(
-      estimate ? null : new AiSdkLlm(apiKey!),
+      estimateOnly ? null : new AiSdkLlm(apiKey!),
       join(EVALS_DIR, 'cache', 'llm'),
     );
     // The terms match({ expand: true }) searches with: same model, prompt and schema, so the same recording.
     // A failure stops the run: without them the pool misses what hybrid+expand+rerank serves.
     const expansion = (profile: EvalProfile) =>
       expandTerms(llm, config.rerankModel, profile);
-    if (estimate) {
-      const prompts: string[] = [];
+    if (estimateOnly) {
+      const batches: { ids: string[]; prompt: string }[] = [];
       const unexpanded: string[] = [];
-      let pairs = 0;
       for (const profile of profiles) {
         let terms: string[] = [];
         try {
@@ -140,14 +142,19 @@ async function judge(): Promise<void> {
           unexpanded.push(profile.id);
         }
         const pool = await poolFor(matching, profile, now, terms);
-        const batches = judgeBatches(profile, pool, qrels[profile.id] ?? {});
-        pairs += batches.reduce((n, b) => n + b.ids.length, 0);
-        prompts.push(...batches.map((b) => b.prompt));
+        batches.push(...judgeBatches(profile, pool, qrels[profile.id] ?? {}));
       }
-      console.log(`Pairs to judge: ${pairs}`);
-      console.log(`Calls: ${prompts.length}`);
+      const e = estimate(config.judgeModel, batches);
+      console.log(`Pairs to judge: ${e.pairs}`);
+      console.log(`Calls: ${e.calls}`);
       console.log(
-        `Estimated input tokens: ${estimateInputTokens(prompts)} (prompt characters / 4)`,
+        `Estimated input tokens: ${e.inputTokens} (prompt characters / 4)`,
+      );
+      console.log(
+        `Output tokens: unknown, assumed ${MIN_OUTPUT_TOKENS_PER_CALL.toLocaleString('en-US')}–${MAX_OUTPUT_TOKENS_PER_CALL.toLocaleString('en-US')} per call (includes the model's thinking)`,
+      );
+      console.log(
+        `Estimated cost: $${e.minUsd.toFixed(2)}–$${e.maxUsd.toFixed(2)} (${config.judgeModel})`,
       );
       if (unexpanded.length > 0) {
         console.log(
@@ -156,17 +163,21 @@ async function judge(): Promise<void> {
       }
       return;
     }
+    const spent = { inputTokens: 0, outputTokens: 0 };
     for (const [i, profile] of profiles.entries()) {
       const terms = await expansion(profile);
       const pool = await poolFor(matching, profile, now, terms);
       const known = qrels[profile.id] ?? {};
-      qrels[profile.id] = await judgePool(
+      const { labels, usage } = await judgePool(
         llm,
         config.judgeModel,
         profile,
         pool,
         known,
       );
+      qrels[profile.id] = labels;
+      spent.inputTokens += usage.inputTokens;
+      spent.outputTokens += usage.outputTokens;
       // Written after each profile, so a failed run resumes where it stopped.
       writeAtomic(QRELS_FILE, qrelsJson(ids, qrels));
       const relevant = Object.values(qrels[profile.id]).filter(
@@ -177,6 +188,10 @@ async function judge(): Promise<void> {
       );
     }
     console.log(`Wrote ${QRELS_FILE}`);
+    // Replayed recordings report their original usage, so a resumed run counts them again.
+    console.log(
+      `Judge tokens: ${spent.inputTokens} input, ${spent.outputTokens} output; cost $${costUsd(config.judgeModel, spent).toFixed(2)} (${config.judgeModel}, replayed recordings included)`,
+    );
   });
 }
 
