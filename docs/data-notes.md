@@ -6,6 +6,10 @@ Later parts of the project read this file before building on the data.
 
 ## Status: the processes dataset was truncated on the day of the checks
 
+**Resolved on 2026-11-16:** by 12:39 Bogota time `p6dx-8zbt` held 8,983,284 rows, the newest published
+2026-11-15. Checks 1 and 2 were re-run on biddable processes (below), and the first real sync is in
+section 6. The rest of this section records the outage.
+
 `p6dx-8zbt` (SECOP II - Procesos de Contratación) held **1,000 rows** instead of the ≈9.4M seen on
 2026-11-12. The rows were published between 2016-06 and 2024-12-10 and none has a future deadline, so
 the biddable filter returned **0 processes**. The dataset metadata reports `rowsUpdatedAt`
@@ -34,8 +38,14 @@ DOCS=nbae-kzan ./01-docs-join.sh       # 20 rows from March 2024 vs 2024 documen
 | `id_del_portafolio` | `CO1.BDOS.5775279` | **19 / 20** |
 | notice UID in `urlproceso` | `CO1.NTC.…` | 0 / 20 |
 
+**Re-run on 2026-11-16 with the default filter** (20 biddable processes, lowest ids, against the
+2026 documents dataset): `id_del_proceso` 0/20, **`id_del_portafolio` 15/20**, notice UID 0/20. The 5
+without documents had none in the 2025 dataset either (`h4m3-b4e2`, 0/20).
+
 **Conclusion:** the documents dataset's `proceso` column is the process's `id_del_portafolio`. The
-sync stores it as `portfolio_id`. Confirmed on 2024 rows only.
+sync stores it as `portfolio_id`. Confirmed on biddable processes: about a quarter of them have no
+documents in the open-data copy yet, so the per-process page cannot rely on it and the upload
+fallback (spec 5.1) is a normal path.
 
 Documents are split by upload year, so a lookup must query the right dataset(s):
 2026 `dmgg-8hin`, 2025 `h4m3-b4e2`, 2024 `nbae-kzan`, 2023 `3skv-9na7`, 2022 `kgcd-kt7i`,
@@ -53,9 +63,12 @@ SAMPLE_WHERE="…same as above…" DOCS=nbae-kzan ./02-docs-latency.sh
 - On 2026-11-15 the newest `fecha_carga` in the 2026 dataset was 2026-11-13, so the dataset itself
   ran one to two days behind.
 
+**Re-run on 2026-11-16 on biddable processes:** 15 of 20 had documents; delays (days) were 0 for 12,
+then −2, −91 and −145 (documents uploaded before the process was published, e.g. pre-tender
+studies). Median **0**. The newest `fecha_carga` in the 2026 dataset was 2026-11-15, one day behind.
+
 **Conclusion:** entities upload documents on the day they publish, and the open-data copy lags by
-about one to two days. This is `fecha_carga` on old rows, not a measurement of when a new process's
-documents become queryable; re-run on biddable processes to confirm.
+about one day. Confirmed on biddable processes.
 
 ## 3. Category codes in the contracts dataset
 
@@ -182,18 +195,44 @@ utilities and `9111`, each ≤ 0.3%.
 
 `distribucion-medicamentos` has almost no competitive contracts in the UNSPSC families, so its keywords carry the matching.
 
+## 6. First real sync (2026-11-16)
+
+Run with `pnpm sync` (no app token) against the restored dataset.
+
+| Run | Fetched | Stored | Closed | Embedded | Time |
+|---|---|---|---|---|---|
+| 1st, old filter | 4,135 | 4,135 | 0 | 4,135 | 11 s sync + about 20 min embedding on CPU |
+| 2nd, final filter | 4,016 | 4,016 | **119** | 0 | 13 s |
+
+- The second run closed exactly the 119 processes the new filter excludes, re-embedded nothing, and
+  did not trip the truncation guard. One page of 1,000 biddable rows took 5.6 s.
+- **Duplicates:** 4,016 open rows hold **3,401 distinct notices** (`content_key`), so 15% of rows repeat a
+  notice under another process id. Retrieval collapses them at query time (Part 2 `fuse`); the sync
+  keeps every id.
+
+**Biddable contracting methods.** Open processes with a future deadline by method, and the owner's
+decision of 2026-11-16 (excluded methods marked ✗):
+
+| Processes | Method |
+|---|---|
+| 1,284 | Selección Abreviada de Menor Cuantía |
+| 976 | Mínima cuantía |
+| 751 | Selección abreviada subasta inversa |
+| 334 | Licitación pública |
+| 323 | ✗ Solicitud de información a los Proveedores |
+| 242 | Concurso de méritos abierto |
+| 228 | Licitación pública Obra Publica |
+| 178 | Contratación régimen especial (con ofertas) |
+| 106 | ✗ Contratación Directa (con ofertas): often only invited suppliers |
+| 21 | Seleccion Abreviada Menor Cuantia Sin Manifestacion Interes |
+| 9 | ✗ Enajenación de bienes con subasta: the State sells assets |
+| 4 | ✗ Enajenación de bienes con sobre cerrado |
+| 2 | Licitación Pública Acuerdo Marco de Precios |
+
+Plain `Contratación directa` had no open rows with a future deadline; it stays excluded.
+
 ## Open items
 
-- Re-run checks 1 and 2 with the default (biddable) filter when `p6dx-8zbt` is restored.
-- **Duplicates are only removed by process id.** The spec says the same process appears in several
-  rows. Rows with the same id are stored once; the same notice under different ids is stored once
-  per id, each with the same `content_key`. No real duplicates were left in the truncated dataset to
-  study, so the rule is undecided. Measure it at the first real sync with
-  `select count(*), count(distinct content_key) from processes where is_open`, then either collapse
-  on `content_key` at query time (Part 2) or in the sync.
-- **Which contracting methods count as biddable.** The filter only excludes direct contracting and
-  requests for information. Methods such as `Contratación régimen especial` and `Subasta de prueba`
-  pass it. List the distinct methods at the first real sync and decide.
 - `is_open` means "listed as biddable at the last successful sync", so a process stays open for up
   to a day after its deadline passes. Queries that must be exact also filter on
   `offer_deadline > now()`.

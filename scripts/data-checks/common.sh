@@ -15,4 +15,4 @@ soda() {
 in_list() { jq -r --arg q "'" 'map($q + . + $q) | join(",")' <<<"$1"; }
 
 # Socrata timestamps are Colombian local time without a zone.
-BIDDABLE="estado_de_apertura_del_proceso='Abierto' AND fecha_de_recepcion_de > '$(TZ=America/Bogota date +%Y-%m-%dT%H:%M:%S)' AND modalidad_de_contratacion not in ('Contratación directa','Solicitud de información a los Proveedores')"
+BIDDABLE="estado_de_apertura_del_proceso='Abierto' AND fecha_de_recepcion_de > '$(TZ=America/Bogota date +%Y-%m-%dT%H:%M:%S)' AND modalidad_de_contratacion not in ('Contratación directa','Contratación Directa (con ofertas)','Solicitud de información a los Proveedores','Enajenación de bienes con subasta','Enajenación de bienes con sobre cerrado')"
