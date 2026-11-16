@@ -24,9 +24,12 @@ export const LLM = Symbol('LLM');
 
 export class AiSdkLlm implements Llm {
   private readonly anthropic;
+  private readonly timeoutMs: number;
 
-  constructor(apiKey: string) {
+  // Judge calls on Opus with thinking can take minutes.
+  constructor(apiKey: string, options: { timeoutMs?: number } = {}) {
     this.anthropic = createAnthropic({ apiKey });
+    this.timeoutMs = options.timeoutMs ?? 120_000;
   }
 
   async generateObject<T>(request: LlmRequest<T>): Promise<LlmResult<T>> {
@@ -34,7 +37,8 @@ export class AiSdkLlm implements Llm {
       model: this.anthropic(request.model),
       system: request.system,
       prompt: request.prompt,
-      temperature: 0,
+      // No temperature: current Claude models reject sampling parameters; the recordings make evals reproducible.
+      abortSignal: AbortSignal.timeout(this.timeoutMs),
       output: Output.object({
         schema: request.schema,
         name: request.schemaName,
