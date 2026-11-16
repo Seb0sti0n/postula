@@ -74,8 +74,8 @@
       "interventoría al contrato",
       "supervisión técnica de obra",
       "seguimiento y control de la obra",
-      "interventoría de estudios y diseños",
-      "interventoría del programa de alimentación escolar",
+      "interventoría a contratos de consultoría",
+      "interventoría del pae",
       "control técnico de calidad de obra"
     ]
   },
@@ -282,7 +282,7 @@
       "suministro de abarrotes",
       "suministro de carnes",
       "frutas y verduras",
-      "ración para preparar",
+      "raciones para preparar en casa",
       "ayuda alimentaria",
       "atención humanitaria de emergencia"
     ]
@@ -348,7 +348,7 @@
     "keywords": [
       "fortalecimiento institucional",
       "asesoría en planeación",
-      "plan de desarrollo",
+      "formulación del plan de desarrollo",
       "sistema de gestión de calidad",
       "modelo integrado de planeación y gestión",
       "rediseño institucional",
@@ -421,7 +421,7 @@
     "description": "Venta y renovación de licencias y suscripciones de software comercial (ofimática, antivirus, diseño, sistemas operativos); no incluye desarrollar software a la medida ni prestar soporte de aplicaciones propias.",
     "unspscFamilies": ["4323"],
     "keywords": [
-      "adquisición de licencias",
+      "adquisición de licencias de software",
       "renovación de licencias",
       "licenciamiento de software",
       "licencias de microsoft",
@@ -448,7 +448,7 @@
       "alquiler de equipos de cómputo",
       "tabletas para estudiantes",
       "servidores y almacenamiento",
-      "periféricos",
+      "periféricos de cómputo",
       "repuestos para equipos de cómputo",
       "outsourcing de impresión"
     ]
@@ -460,7 +460,7 @@
     "unspscFamilies": ["4322", "8111", "8311"],
     "keywords": [
       "servicio de internet",
-      "conectividad",
+      "servicio de conectividad",
       "cableado estructurado",
       "red de datos",
       "canal dedicado",
@@ -487,7 +487,7 @@
       "jornadas de vacunación",
       "atención prehospitalaria",
       "servicio de ambulancia",
-      "salud mental",
+      "atención en salud mental",
       "imágenes diagnósticas"
     ]
   },
@@ -516,7 +516,7 @@
       "dispensación de medicamentos",
       "productos farmacéuticos",
       "medicamentos para el servicio farmacéutico",
-      "vacunas",
+      "suministro de vacunas",
       "soluciones parenterales",
       "antibióticos",
       "medicamentos de uso humano"
@@ -546,10 +546,10 @@
       "insumos médico quirúrgicos",
       "material de curación",
       "insumos odontológicos",
-      "equipos biomédicos",
+      "suministro de equipos biomédicos",
       "material médico quirúrgico",
       "dotación hospitalaria",
-      "camillas",
+      "camillas hospitalarias",
       "jeringas",
       "guantes de examen",
       "insumos hospitalarios",
@@ -570,8 +570,8 @@
       "laboratorio de química",
       "instrumentos de medición",
       "calibración de equipos",
-      "microscopios",
-      "balanzas"
+      "microscopios para laboratorio",
+      "balanzas de laboratorio"
     ]
   },
   {
@@ -585,7 +585,7 @@
       "uniformes institucionales",
       "elementos de protección personal",
       "botas de seguridad",
-      "overoles",
+      "overoles de trabajo",
       "chalecos institucionales",
       "recarga de extintores",
       "suministro de extintores",
@@ -601,7 +601,7 @@
     "keywords": [
       "vigilancia y seguridad privada",
       "vigilancia con medios humanos",
-      "medios tecnológicos",
+      "vigilancia con medios tecnológicos",
       "guardas de seguridad",
       "servicio de vigilancia",
       "circuito cerrado de televisión",
@@ -680,7 +680,7 @@
       "pendones y pasacalles",
       "señalética",
       "avisos institucionales",
-      "fotocopias",
+      "servicio de fotocopiado",
       "impresión de libros",
       "vallas publicitarias"
     ]
@@ -694,13 +694,13 @@
       "operador logístico",
       "logística de eventos",
       "organización de eventos",
-      "apoyo logístico",
+      "apoyo logístico para eventos",
       "alquiler de sonido",
       "tarima y sonido",
       "actividades recreativas",
       "eventos culturales",
       "ferias y fiestas",
-      "actividades de bienestar",
+      "actividades de bienestar laboral",
       "presentaciones artísticas",
       "juegos deportivos"
     ]
@@ -808,8 +808,7 @@
       "jardinería",
       "paisajismo",
       "mantenimiento de jardines",
-      "tala de árboles",
-      "mantenimiento de parques"
+      "tala de árboles"
     ]
   },
   {
@@ -842,7 +841,7 @@
       "mobiliario de oficina",
       "pupitres",
       "sillas ergonómicas",
-      "puestos de trabajo",
+      "puestos de trabajo modulares",
       "mesas y sillas",
       "archivadores rodantes",
       "dotación de mobiliario",
@@ -878,7 +877,7 @@
       "material eléctrico",
       "luminarias led",
       "alumbrado público",
-      "iluminación",
+      "sistemas de iluminación",
       "paneles solares",
       "sistemas solares fotovoltaicos",
       "redes eléctricas",
@@ -915,7 +914,7 @@
       "implementos deportivos",
       "elementos deportivos",
       "uniformes deportivos",
-      "balones",
+      "balones deportivos",
       "trofeos y medallas",
       "gimnasio al aire libre",
       "parque infantil",
@@ -939,7 +938,7 @@
       "formación docente",
       "curso de trabajo en alturas",
       "certificación de competencias",
-      "seminario"
+      "seminarios de capacitación"
     ]
   }
 ]

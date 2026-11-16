@@ -1,3 +1,6 @@
+import { sql } from 'drizzle-orm';
+import { openTestDb } from '../../test/test-db.js';
+import type { Db } from '../db/db.module.js';
 import { normalizeText } from '../secop/normalize.js';
 import { CATEGORIES, getCategory } from './categories.js';
 
@@ -32,6 +35,40 @@ describe('CATEGORIES', () => {
       }
     }
     expect(repeats).toEqual([]);
+  });
+
+  describe('after Spanish stemming', () => {
+    let db: Db;
+    beforeAll(async () => {
+      db = await openTestDb();
+    });
+    afterAll(() => db.$client.end());
+
+    // A phrase query matches any text that holds its lexemes in order, so a keyword
+    // whose lexemes appear inside another category's keyword matches that one's texts too.
+    it('no two categories share a keyword after Spanish stemming', async () => {
+      const keywords = CATEGORIES.flatMap((c) =>
+        c.keywords.map((k) => ({ id: c.id, k })),
+      );
+      const { rows } = await db.execute<{ lexemes: string[] }>(sql`
+        select coalesce(
+          (select array_agg(t.lexeme order by p)
+           from unnest(to_tsvector('spanish', k)) t, unnest(t.positions) p),
+          '{}') as lexemes
+        from jsonb_array_elements_text(${JSON.stringify(keywords.map((x) => x.k))}::jsonb)
+          with ordinality u(k, i)
+        order by i`);
+      const stems = keywords.map((x, i) => ({
+        ...x,
+        seq: ` ${rows[i].lexemes.join(' ')} `,
+      }));
+      const clashes = stems.flatMap((a) =>
+        stems
+          .filter((b) => a.id !== b.id && b.seq.includes(a.seq))
+          .map((b) => `"${a.k}" (${a.id}) inside "${b.k}" (${b.id})`),
+      );
+      expect(clashes).toEqual([]);
+    });
   });
 
   it('separates the kinds of business the spike confused', () => {
