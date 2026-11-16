@@ -83,19 +83,20 @@ export function ChatPanel({
   });
   const [draft, setDraft] = useState('');
   const abortRef = useRef<AbortController | null>(null);
-  const restored = useRef(false);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
   useEffect(() => {
     // Read storage only after mount, so server and first client render match.
     setState((s) => ({ ...s, turns: loadTurns(processId) }));
-    restored.current = true;
+    setLoadedFor(processId);
     return () => abortRef.current?.abort();
   }, [processId]);
 
   useEffect(() => {
-    if (restored.current && state.status !== 'answering')
+    // Save only once this process's history is in state, or we'd overwrite it with stale turns.
+    if (loadedFor === processId && state.status !== 'answering')
       saveTurns(processId, state.turns);
-  }, [processId, state.turns, state.status]);
+  }, [processId, loadedFor, state.turns, state.status]);
 
   const send = async (turns: ChatTurn[]) => {
     abortRef.current?.abort();
@@ -115,7 +116,8 @@ export function ChatPanel({
               content: t.content.slice(0, 2000),
             })),
             clientId,
-            ...(profile ? { profile } : {}),
+            // The API rejects a profile without categories; the chat works without one.
+            ...(profile?.categoryIds?.length ? { profile } : {}),
           }),
           signal: ctrl.signal,
         },
@@ -195,7 +197,7 @@ export function ChatPanel({
         </p>
       )}
       <label className="block space-y-1">
-        <span className="sr-only">
+        <span className="mb-1 block text-sm font-semibold">
           Pregunta sobre este proceso, p. ej. ¿qué experiencia piden?
         </span>
         <textarea

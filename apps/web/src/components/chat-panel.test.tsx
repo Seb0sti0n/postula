@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ChatEvent, DegradedCause } from '@/lib/api-types';
+import type { ChatEvent, CompanyProfile, DegradedCause } from '@/lib/api-types';
 import { ChatPanel } from './chat-panel';
 
 const fetchMock = vi.fn();
@@ -30,12 +30,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const setup = (props: { chat?: 'available' | 'no-llm'; id?: string } = {}) =>
+const setup = (
+  props: {
+    chat?: 'available' | 'no-llm';
+    id?: string;
+    profile?: Partial<CompanyProfile> | null;
+  } = {},
+) =>
   render(
     <ChatPanel
       processId={props.id ?? 'CO1.REQ.1'}
       clientId="00000000-0000-0000-0000-000000000000"
-      profile={null}
+      profile={props.profile ?? null}
       chat={props.chat ?? 'available'}
       hasParsed
     />,
@@ -147,5 +153,42 @@ describe('ChatPanel', () => {
     await userEvent.type(screen.getByLabelText(PLACEHOLDER), 'uno{Enter}');
     r.unmount();
     expect(signal!.aborted).toBe(true);
+  });
+
+  it('omits a profile with no known categories', async () => {
+    fetchMock.mockResolvedValue(ndjson(answer));
+    setup({
+      profile: {
+        categoryIds: [],
+        description: 'x',
+        departments: [],
+        minCop: null,
+        maxCop: null,
+      },
+    });
+    await userEvent.type(screen.getByLabelText(PLACEHOLDER), 'hola{Enter}');
+    await screen.findByRole('link', { name: '[1]' });
+    expect('profile' in JSON.parse(fetchMock.mock.calls[0]![1].body)).toBe(
+      false,
+    );
+  });
+
+  it('shows a visible label for the question box', () => {
+    setup();
+    const label = screen.getByText(PLACEHOLDER, { selector: 'span' });
+    expect(label.className).not.toMatch(/sr-only/);
+  });
+
+  it('never writes an empty history over a stored one', async () => {
+    const turns = [{ role: 'user', content: 'hola', sources: [] }];
+    localStorage.setItem('postula.chat.v1.CO1.REQ.1', JSON.stringify(turns));
+    const setItem = vi.spyOn(Storage.prototype, 'setItem');
+    setup();
+    await screen.findByText('hola');
+    expect(setItem.mock.calls.filter(([, v]) => v === '[]')).toEqual([]);
+    expect(
+      JSON.parse(localStorage.getItem('postula.chat.v1.CO1.REQ.1')!),
+    ).toEqual(turns);
+    setItem.mockRestore();
   });
 });
