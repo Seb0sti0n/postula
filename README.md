@@ -71,6 +71,15 @@ talks to one origin. `pnpm test`, `pnpm lint` and `pnpm build` cover both apps.
 - Behind a reverse proxy, set `TRUST_PROXY=true` so the daily limit sees each visitor's address;
   keep the API itself private. See the comment in `.env.example`.
 
+## Evals
+
+Matching quality is measured offline against a frozen copy of the open processes,
+`apps/api/evals/snapshot/` (4,016 processes from 2026-11-16, with their embeddings). It is a plain
+gzip file in git, not Git LFS: at 17.5 MB it is well under GitHub's limits, and LFS would charge every
+CI checkout against a 1 GB monthly bandwidth quota. Most of the size is the embeddings, which
+compress poorly. Re-freeze only when the eval truly needs newer data: each re-freeze adds its full
+size to the repository history.
+
 ## How the sync behaves
 
 - A process is biddable when it is open, its offer deadline is in the future (Colombian time) and
