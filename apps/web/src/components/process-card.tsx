@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { ProcessView } from '@/lib/api-types';
 import { formatCop, formatDeadline, formatRelative } from '@/lib/format';
 
@@ -37,6 +38,12 @@ export function ProcessCard({
           {reason}
         </p>
       )}
+      <Link
+        href={`/procesos/${encodeURIComponent(view.id)}`}
+        className="mr-4 inline-block text-sm font-semibold text-blue-700 underline dark:text-blue-400"
+      >
+        Ver detalle y preguntar
+      </Link>
       {view.secopUrl && (
         <a
           href={view.secopUrl}

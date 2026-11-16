@@ -30,3 +30,47 @@ export type MatchEvent =
   | { type: 'match'; id: string; reason: string }
   | { type: 'done'; degraded: false }
   | { type: 'done'; degraded: true; cause: DegradedCause };
+
+// Mirrors DocumentStatus in apps/api/src/db/schema.ts.
+export type DocumentStatus =
+  | 'listed'
+  | 'pending'
+  | 'parsed'
+  | 'no-text'
+  | 'failed'
+  | 'too-large'
+  | 'unsupported';
+
+// Mirrors DocumentView in apps/api/src/processes/processes.controller.ts.
+export type DocumentView = {
+  id: string;
+  name: string;
+  extension: string;
+  sizeBytes: number | null;
+  uploadedAt: string | null;
+  url: string | null;
+  source: 'secop' | 'upload';
+  status: DocumentStatus;
+};
+
+// Mirrors ProcessDetail in apps/api/src/processes/processes.controller.ts.
+export type ProcessDetail = {
+  process: ProcessView & { descriptionFull: string; isOpen: boolean };
+  documents: DocumentView[];
+  chat: 'available' | 'no-llm';
+};
+
+// Mirrors ChatSource in apps/api/src/chat/chat-events.ts.
+export type ChatSource = {
+  n: number;
+  documentName: string;
+  page: number;
+  url: string | null;
+};
+
+// Mirrors ChatEvent in apps/api/src/chat/chat-events.ts.
+export type ChatEvent =
+  | { type: 'sources'; sources: ChatSource[] }
+  | { type: 'delta'; text: string }
+  | { type: 'done'; degraded: false }
+  | { type: 'done'; degraded: true; cause: DegradedCause };

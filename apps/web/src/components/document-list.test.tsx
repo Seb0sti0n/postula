@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { DocumentStatus, DocumentView } from '@/lib/api-types';
+import { DocumentList } from './document-list';
+
+afterEach(cleanup);
+
+const doc = (
+  status: DocumentStatus,
+  over: Partial<DocumentView> = {},
+): DocumentView => ({
+  id: status,
+  name: `doc-${status}`,
+  extension: 'pdf',
+  sizeBytes: null,
+  uploadedAt: null,
+  url: null,
+  source: 'secop',
+  status,
+  ...over,
+});
+
+describe('DocumentList', () => {
+  it('shows each status in Spanish', () => {
+    const cases: [DocumentStatus, string][] = [
+      ['listed', 'Leyendo…'],
+      ['pending', 'Leyendo…'],
+      ['parsed', 'Leído'],
+      ['no-text', 'Escaneado, sin texto'],
+      ['failed', 'No se pudo descargar'],
+      ['too-large', 'Muy grande para leerlo aquí'],
+      ['unsupported', 'Solo enlace'],
+    ];
+    render(<DocumentList documents={cases.map(([s]) => doc(s))} />);
+    for (const [s, text] of cases) {
+      const row = screen.getByText(`doc-${s}`).closest('li')!;
+      expect(row.textContent).toContain(text);
+    }
+  });
+
+  it('links SECOP documents in a new tab', () => {
+    render(
+      <DocumentList
+        documents={[doc('parsed', { url: 'https://secop.example/a.pdf' })]}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'doc-parsed' });
+    expect(link.getAttribute('href')).toBe('https://secop.example/a.pdf');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+  });
+});

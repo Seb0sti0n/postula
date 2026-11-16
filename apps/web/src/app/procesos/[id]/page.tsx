@@ -1,0 +1,130 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { DocumentList } from '@/components/document-list';
+import { ProcessData } from '@/components/process-detail';
+import { UploadBox } from '@/components/upload-box';
+import type { DocumentView, ProcessDetail } from '@/lib/api-types';
+import { getClientId } from '@/lib/client-id';
+
+const POLL_MS = 3000;
+const POLL_MAX_MS = 3 * 60 * 1000;
+
+type Load =
+  | { kind: 'loading' }
+  | { kind: 'not-found' }
+  | { kind: 'error' }
+  | { kind: 'ready'; detail: ProcessDetail };
+
+const reading = (d: DocumentView) =>
+  d.status === 'pending' || d.status === 'listed';
+
+function ProcessView() {
+  const id = useParams<{ id: string }>().id;
+  const [load, setLoad] = useState<Load>({ kind: 'loading' });
+  const [clientId, setClientId] = useState<string | null>(null);
+  const [showUpload, setShowUpload] = useState(false);
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const cid = getClientId();
+    setClientId(cid);
+    setNow(new Date());
+    const ctrl = new AbortController();
+    const started = Date.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = async () => {
+      try {
+        const res = await fetch(
+          `/api/processes/${encodeURIComponent(id)}?clientId=${cid}`,
+          { signal: ctrl.signal },
+        );
+        if (ctrl.signal.aborted) return;
+        if (res.status === 404) return setLoad({ kind: 'not-found' });
+        if (!res.ok) throw new Error(String(res.status));
+        const detail = (await res.json()) as ProcessDetail;
+        if (ctrl.signal.aborted) return;
+        setLoad({ kind: 'ready', detail });
+        if (
+          detail.documents.some(reading) &&
+          Date.now() - started < POLL_MAX_MS
+        )
+          timer = setTimeout(tick, POLL_MS);
+      } catch {
+        // Keep what is on screen when a poll fails; only a first load shows the error.
+        if (!ctrl.signal.aborted)
+          setLoad((l) => (l.kind === 'ready' ? l : { kind: 'error' }));
+      }
+    };
+    void tick();
+    return () => {
+      ctrl.abort();
+      clearTimeout(timer);
+    };
+  }, [id]);
+
+  const addDocument = (doc: DocumentView) =>
+    setLoad((l) =>
+      l.kind === 'ready'
+        ? {
+            kind: 'ready',
+            detail: { ...l.detail, documents: [...l.detail.documents, doc] },
+          }
+        : l,
+    );
+
+  const docs = load.kind === 'ready' ? load.detail.documents : [];
+  const needsUpload =
+    load.kind === 'ready' &&
+    !docs.some((d) => d.status === 'parsed') &&
+    !docs.some(reading);
+
+  return (
+    <main className="mx-auto w-full min-w-0 max-w-3xl space-y-6 px-4 py-6 sm:py-10">
+      <Link
+        href="/"
+        className="inline-block text-sm text-blue-700 underline dark:text-blue-400"
+      >
+        Volver a los resultados
+      </Link>
+      {load.kind === 'loading' && <p aria-live="polite">Cargando…</p>}
+      {load.kind === 'not-found' && <p>Proceso no encontrado</p>}
+      {load.kind === 'error' && <p>No pudimos cargar el proceso.</p>}
+      {load.kind === 'ready' && now && clientId && (
+        <>
+          <ProcessData process={load.detail.process} now={now} />
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold">Documentos</h2>
+            <DocumentList documents={docs} />
+            {needsUpload || showUpload ? (
+              <UploadBox
+                processId={id}
+                clientId={clientId}
+                onUploaded={addDocument}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowUpload(true)}
+                className="rounded-lg border border-gray-400 px-4 py-2 font-semibold"
+              >
+                Subir un PDF
+              </button>
+            )}
+          </section>
+        </>
+      )}
+    </main>
+  );
+}
+
+// useParams() reads the URL at request time, so Next needs a Suspense boundary above it.
+export default function ProcessPage() {
+  return (
+    <Suspense fallback={<p className="px-4 py-6">Cargando…</p>}>
+      <ProcessView />
+    </Suspense>
+  );
+}

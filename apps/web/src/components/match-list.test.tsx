@@ -100,7 +100,7 @@ describe('MatchList', () => {
         onRetry={vi.fn()}
       />,
     );
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Ver en SECOP' })).toBeNull();
   });
 
   it.each([
