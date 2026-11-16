@@ -46,6 +46,9 @@ describe('SecopClient.fetchBiddable', () => {
     expect(where).toContain("fecha_de_recepcion_de > '2026-11-12T22:00:00'");
     expect(where).toContain("'Contratación directa'");
     expect(where).toContain("'Solicitud de información a los Proveedores'");
+    expect(where).toContain("'Contratación Directa (con ofertas)'");
+    expect(where).toContain("'Enajenación de bienes con subasta'");
+    expect(where).toContain("'Enajenación de bienes con sobre cerrado'");
     expect(url.searchParams.get('$order')).toBe('id_del_proceso');
     expect(url.searchParams.get('$limit')).toBe('1000');
     expect(url.searchParams.get('$select')).toContain('id_del_portafolio');

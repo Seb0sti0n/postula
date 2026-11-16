@@ -25,10 +25,15 @@ const SELECT = [
   'codigo_principal_de_categoria',
 ].join(',');
 
-/** Contracting methods a company cannot bid on. */
+/** Contracting methods a company cannot bid on (owner decision, 2026-11-16). */
 const NOT_BIDDABLE = [
   'Contratación directa',
+  // Direct contracting where the entity collects offers, often only from invited suppliers.
+  'Contratación Directa (con ofertas)',
   'Solicitud de información a los Proveedores',
+  // The State sells its own assets: the company would buy, not sell.
+  'Enajenación de bienes con subasta',
+  'Enajenación de bienes con sobre cerrado',
 ];
 
 /** Thin wrapper over the Socrata SODA API for the SECOP II processes dataset. */

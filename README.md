@@ -57,7 +57,8 @@ put it in `.env` to lift the limit.
 ## How the sync behaves
 
 - A process is biddable when it is open, its offer deadline is in the future (Colombian time) and
-  its contracting method is neither direct contracting nor a request for information.
+  its contracting method is not direct contracting (with or without collected offers), a request
+  for information, or a sale of the State's own assets (enajenación).
 - Every page is fetched before anything is written. If a page fails, or the source comes back
   empty, the run stops and no process is closed.
 - A process that stops being listed is marked closed, not deleted, and reopens if it is listed again.
