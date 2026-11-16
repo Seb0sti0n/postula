@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 export type CategoryOption = { id: string; name: string; description: string };
 
@@ -22,6 +22,7 @@ export function CategoryPicker({
   onChange: (ids: string[]) => void;
 }) {
   const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const q = fold(query.trim());
   const full = value.length >= MAX_CATEGORIES;
   const chosen = value.flatMap(
@@ -40,6 +41,10 @@ export function CategoryPicker({
       </label>
       <input
         id="category-search"
+        ref={searchRef}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.preventDefault(); // Enter must not submit the profile form
+        }}
         type="search"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -47,7 +52,11 @@ export function CategoryPicker({
         aria-describedby="category-hint"
         className="w-full rounded-lg border border-gray-400 px-3 py-2"
       />
-      <p id="category-hint" className="text-sm text-gray-600">
+      <p
+        id="category-hint"
+        aria-live="polite"
+        className="text-sm text-gray-600"
+      >
         {full ? 'Máximo 3 actividades' : 'Elige hasta 3 actividades.'}
       </p>
       {chosen.length > 0 && (
@@ -57,7 +66,10 @@ export function CategoryPicker({
               <button
                 type="button"
                 aria-label={`Quitar ${c.name}`}
-                onClick={() => onChange(value.filter((id) => id !== c.id))}
+                onClick={() => {
+                  onChange(value.filter((id) => id !== c.id));
+                  searchRef.current?.focus();
+                }}
                 className="rounded-full bg-blue-700 px-3 py-1 text-sm text-white"
               >
                 {c.name} <span aria-hidden>×</span>
@@ -66,7 +78,7 @@ export function CategoryPicker({
           ))}
         </ul>
       )}
-      <ul className="max-h-64 divide-y divide-gray-200 overflow-y-auto rounded-lg border border-gray-300">
+      <ul className="max-h-64 min-w-0 divide-y divide-gray-200 overflow-y-auto rounded-lg border border-gray-300">
         {matches.map((c) => (
           <li key={c.id}>
             <button
@@ -82,12 +94,10 @@ export function CategoryPicker({
             </button>
           </li>
         ))}
-        {matches.length === 0 && (
-          <li className="px-3 py-2 text-sm text-gray-600">
-            No encontramos esa actividad.
-          </li>
-        )}
       </ul>
+      <p aria-live="polite" className="text-sm text-gray-600">
+        {matches.length === 0 && 'No encontramos esa actividad.'}
+      </p>
     </div>
   );
 }

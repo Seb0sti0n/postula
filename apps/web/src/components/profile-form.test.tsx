@@ -118,4 +118,31 @@ describe('ProfileForm', () => {
       maxCop: 50_000_000,
     });
   });
+
+  it('Enter in the search box does not submit the form', async () => {
+    const { user, onSubmit } = setup({ categoryIds: ['aseo'] });
+    await user.type(search(), 'soft{Enter}');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('removing a chip moves focus to the search box', async () => {
+    const { user } = setup({ categoryIds: ['aseo'] });
+    await user.click(
+      screen.getByRole('button', { name: 'Quitar Aseo y limpieza' }),
+    );
+    expect(document.activeElement).toBe(search());
+  });
+
+  it('the limit hint and empty result are polite live regions', async () => {
+    const { user } = setup();
+    expect(
+      screen.getByText('Elige hasta 3 actividades.').getAttribute('aria-live'),
+    ).toBe('polite');
+    await user.type(search(), 'zzzz');
+    expect(
+      screen
+        .getByText('No encontramos esa actividad.')
+        .closest('[aria-live="polite"]'),
+    ).toBeTruthy();
+  });
 });
