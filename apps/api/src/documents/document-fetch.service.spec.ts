@@ -156,4 +156,54 @@ describe('DocumentFetchService', () => {
     const init = (fetchFn.mock.calls[0] as unknown[])[1] as RequestInit;
     expect(init.headers).toEqual({ 'User-Agent': USER_AGENT });
   });
+
+  it('never reads more than 8 PDFs per process across visits', async () => {
+    await repo.upsertListed(
+      'P1',
+      Array.from({ length: 12 }, (_, i) => ref(`d${i}`)),
+    );
+    const fetchFn = vi.fn(async () => pdfResponse(fixture('no-text.pdf')));
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    service.schedule('P1');
+    await service.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(8);
+  });
+
+  it('stops at 60 MB in total across visits', async () => {
+    const mb = 1024 * 1024;
+    await repo.upsertListed(
+      'P1',
+      Array.from({ length: 6 }, (_, i) => ref(`d${i}`, { sizeBytes: 20 * mb })),
+    );
+    const fetchFn = vi.fn(async () => pdfResponse(fixture('no-text.pdf')));
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    service.schedule('P1');
+    await service.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+  });
+
+  it('resets stranded pending rows on start', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    await repo.setStatus('d1', 'pending');
+    await new DocumentFetchService(repo).onModuleInit();
+    expect((await statusOf('d1')).status).toBe('listed');
+  });
+
+  it('releases ids when marking pending fails', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    const fetchFn = vi.fn(async () => pdfResponse(fixture('no-text.pdf')));
+    const failing = Object.create(repo) as DocumentsRepository;
+    failing.setStatus = vi.fn().mockRejectedValueOnce(new Error('db down'));
+    const service = new DocumentFetchService(failing, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    expect(fetchFn).not.toHaveBeenCalled();
+    service.schedule('P1');
+    await service.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
 });

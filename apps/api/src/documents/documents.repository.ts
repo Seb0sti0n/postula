@@ -109,6 +109,13 @@ export class DocumentsRepository {
       .where(eq(documents.id, id));
   }
 
+  async resetPending(): Promise<void> {
+    await this.db
+      .update(documents)
+      .set({ status: 'listed' })
+      .where(eq(documents.status, 'pending'));
+  }
+
   async replaceChunks(documentId: string, chunks: Chunk[]): Promise<void> {
     await this.db.transaction(async (tx) => {
       await tx

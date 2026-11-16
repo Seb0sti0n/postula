@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { USER_AGENT } from '../secop/secop.client.js';
 import { MIN_TEXT_CHARS, chunkPages } from './chunks.js';
 import {
@@ -29,10 +29,18 @@ export function pickDocuments(rows: DocumentRow[]): DocumentRow[] {
         Number(PLIEGO.test(b.name)) - Number(PLIEGO.test(a.name)) ||
         (b.uploadedAt?.getTime() ?? 0) - (a.uploadedAt?.getTime() ?? 0),
     );
+  // Rows already taken on earlier visits count toward both caps.
+  const handled = rows.filter(
+    (r) =>
+      r.source === 'secop' &&
+      r.extension === 'pdf' &&
+      r.status !== 'listed' &&
+      r.status !== 'unsupported',
+  );
+  let total = handled.reduce((n, r) => n + (r.sizeBytes ?? 0), 0);
   const picked: DocumentRow[] = [];
-  let total = 0;
   for (const r of candidates) {
-    if (picked.length === MAX_DOCS_PER_PROCESS) break;
+    if (handled.length + picked.length >= MAX_DOCS_PER_PROCESS) break;
     if (total + (r.sizeBytes ?? 0) > MAX_TOTAL_BYTES) continue;
     total += r.sizeBytes ?? 0;
     picked.push(r);
@@ -43,7 +51,7 @@ export function pickDocuments(rows: DocumentRow[]): DocumentRow[] {
 class TooLargeError extends Error {}
 
 @Injectable()
-export class DocumentFetchService {
+export class DocumentFetchService implements OnModuleInit {
   private readonly log = new Logger(DocumentFetchService.name);
   private readonly queued = new Set<string>();
   private readonly scheduling = new Set<Promise<unknown>>();
@@ -54,6 +62,11 @@ export class DocumentFetchService {
     private readonly fetchFn: typeof fetch = fetch,
     private readonly minTextChars: number = MIN_TEXT_CHARS,
   ) {}
+
+  /** Downloads are queued in memory only, so a restart strands 'pending' rows: let the next visit re-queue them. */
+  async onModuleInit(): Promise<void> {
+    await this.repo.resetPending();
+  }
 
   /** Fire and forget: reads the process's likely pliegos, one download at a time process-wide. */
   schedule(portfolioId: string): void {
@@ -92,7 +105,12 @@ export class DocumentFetchService {
     // No await between the filter and the add, so two visitors cannot both queue a document.
     const picked = pickDocuments(rows).filter((r) => !this.queued.has(r.id));
     for (const r of picked) this.queued.add(r.id);
-    for (const r of picked) await this.repo.setStatus(r.id, 'pending');
+    try {
+      for (const r of picked) await this.repo.setStatus(r.id, 'pending');
+    } catch (err) {
+      for (const r of picked) this.queued.delete(r.id);
+      throw err;
+    }
     for (const r of picked) {
       this.tail = this.tail.then(() => this.download(r));
     }
