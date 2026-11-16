@@ -10,7 +10,7 @@ const NOTICES: Record<DegradedCause, string> = {
   budget:
     'Alcanzamos el límite de uso de IA de este mes; los resultados no están ordenados con IA y pueden ser menos precisos.',
   'rate-limit':
-    'Hiciste muchas búsquedas hoy; esta no se ordenó con IA y puede ser menos precisa.',
+    'Se alcanzó el límite diario de búsquedas con IA desde tu conexión; esta búsqueda no se ordenó con IA y puede ser menos precisa.',
 };
 
 const STATUS: Partial<Record<MatchState['status'], string>> = {
@@ -35,7 +35,9 @@ export function MatchList({
         </p>
         {degraded && (
           <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-            {NOTICES[degraded]}
+            {degraded === 'error' && shown.some((m) => m.reason)
+              ? 'La clasificación con IA se interrumpió; mostramos primero los procesos que alcanzó a revisar y luego el resto sin ordenar.'
+              : NOTICES[degraded]}
           </p>
         )}
         {status === 'error' && (

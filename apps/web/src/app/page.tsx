@@ -103,7 +103,8 @@ export default function Home() {
       <header className="space-y-1">
         <h1 className="text-2xl font-bold">Postula</h1>
         <p className="text-gray-600 dark:text-gray-400">
-          Licitaciones abiertas del SECOP II que tu pyme puede ganar.
+          Licitaciones abiertas del SECOP II a las que tu pyme puede
+          presentarse.
         </p>
       </header>
       {optionsFailed ? (

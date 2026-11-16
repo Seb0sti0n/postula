@@ -118,7 +118,7 @@ describe('MatchList', () => {
     ],
     [
       'rate-limit',
-      'Hiciste muchas búsquedas hoy; esta no se ordenó con IA y puede ser menos precisa.',
+      'Se alcanzó el límite diario de búsquedas con IA desde tu conexión; esta búsqueda no se ordenó con IA y puede ser menos precisa.',
     ],
   ] as const)('shows the exact %s notice', (cause, copy) => {
     render(
@@ -128,6 +128,40 @@ describe('MatchList', () => {
       />,
     );
     expect(screen.getByText(copy)).toBeTruthy();
+  });
+
+  it('says the AI ranking was interrupted when matches were already shown', () => {
+    render(
+      <MatchList
+        state={state({
+          status: 'done',
+          degraded: 'error',
+          shown: [{ process: view(), reason: 'Encaja con tu actividad' }],
+        })}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(
+        'La clasificación con IA se interrumpió; mostramos primero los procesos que alcanzó a revisar y luego el resto sin ordenar.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('keeps the generic error notice when no reasons were shown', () => {
+    render(
+      <MatchList
+        state={state({
+          status: 'done',
+          degraded: 'error',
+          shown: [{ process: view(), reason: null }],
+        })}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(/pueden ser menos precisos por ahora/),
+    ).toBeTruthy();
   });
 
   it('announces status, notice, error and empty text in a polite live region', () => {
