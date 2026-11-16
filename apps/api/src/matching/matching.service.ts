@@ -72,6 +72,9 @@ export class MatchingService {
       expanded,
     });
     if (!this.llm) return degraded();
+    // Nothing to rank: skip the paid call.
+    if (candidates.length === 0)
+      return { matches: [], degraded: false, expanded };
     try {
       const ranked = await rerank(
         this.llm,

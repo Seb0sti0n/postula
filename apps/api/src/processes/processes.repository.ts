@@ -5,6 +5,7 @@ import {
   cosineDistance,
   desc,
   eq,
+  getTableColumns,
   gt,
   gte,
   inArray,
@@ -46,7 +47,17 @@ export type SearchFilters = {
 };
 /** Higher score is better. */
 export type SearchHit = { id: string; contentKey: string; score: number };
-export type ProcessRecord = typeof processes.$inferSelect;
+// Matching reads up to 50 records per request; the 1024-float embedding and the tsvector are not needed after search.
+const {
+  embedding: _embedding,
+  embeddedHash: _embeddedHash,
+  search: _search,
+  ...recordColumns
+} = getTableColumns(processes);
+export type ProcessRecord = Omit<
+  typeof processes.$inferSelect,
+  'embedding' | 'embeddedHash' | 'search'
+>;
 
 /** Open, not yet past deadline, and inside the department and price bounds; unknown values pass. */
 function filterConditions(f: SearchFilters): SQL | undefined {
@@ -179,7 +190,7 @@ export class ProcessesRepository {
   async findByIds(ids: string[]): Promise<ProcessRecord[]> {
     if (ids.length === 0) return [];
     const rows = await this.db
-      .select()
+      .select(recordColumns)
       .from(processes)
       .where(inArray(processes.id, ids));
     const byId = new Map(rows.map((row) => [row.id, row]));

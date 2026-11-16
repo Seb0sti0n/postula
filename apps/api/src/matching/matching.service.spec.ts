@@ -206,6 +206,15 @@ describe('MatchingService', () => {
       expect(out).toEqual({ matches: [], degraded: false, expanded: null });
     });
 
+    it('makes no re-rank call when nothing was retrieved', async () => {
+      await db.delete(processes);
+      const llm = llmAnswering(() => ({ matches: [] }));
+      const generate = vi.spyOn(llm, 'generateObject');
+      const out = await withLlm(llm).match(profile, { now: NOW });
+      expect(out).toEqual({ matches: [], degraded: false, expanded: null });
+      expect(generate).not.toHaveBeenCalled();
+    });
+
     it('rethrows a cache miss instead of degrading', async () => {
       const llm = llmAnswering(() => {
         throw new LlmCacheMissError({ model: 'm', schemaName: 's' });

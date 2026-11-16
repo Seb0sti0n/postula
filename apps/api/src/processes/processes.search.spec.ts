@@ -225,5 +225,14 @@ describe('ProcessesRepository search', () => {
       const rows = await repo.findByIds(['b', 'a', 'b', 'a']);
       expect(rows.map((r) => r.id)).toEqual(['b', 'a']);
     });
+
+    it('leaves out the embedding and search columns', async () => {
+      await seed('a', 'a', { embedding: unit(0) });
+      const [row] = await repo.findByIds(['a']);
+      expect(row).not.toHaveProperty('embedding');
+      expect(row).not.toHaveProperty('embeddedHash');
+      expect(row).not.toHaveProperty('search');
+      expect(row).toMatchObject({ id: 'a', description: 'a' });
+    });
   });
 });
