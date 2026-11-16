@@ -1,0 +1,945 @@
+[
+  {
+    "id": "construccion-edificaciones",
+    "name": "Construcción de edificaciones",
+    "description": "Construcción, ampliación y reforzamiento estructural de edificios, colegios, centros de salud y otras sedes; no incluye el mantenimiento menor de instalaciones, la interventoría ni la venta de materiales.",
+    "unspscFamilies": ["7211", "7212", "9512"],
+    "keywords": [
+      "construcción de edificio",
+      "construcción de institución educativa",
+      "construcción de aulas",
+      "construcción de centro de salud",
+      "ampliación de sede",
+      "reforzamiento estructural",
+      "construcción de vivienda",
+      "construcción de polideportivo",
+      "construcción de coliseo",
+      "obra civil de edificación",
+      "construcción de comedor escolar",
+      "construcción de cubierta"
+    ]
+  },
+  {
+    "id": "mantenimiento-locativo",
+    "name": "Mantenimiento y adecuaciones locativas",
+    "description": "Reparaciones, adecuaciones y mantenimiento de instalaciones existentes (pintura, cubiertas, redes hidrosanitarias y eléctricas internas, enchapes); no incluye obra nueva, vías ni la venta de materiales sin mano de obra.",
+    "unspscFamilies": ["7210", "7215"],
+    "keywords": [
+      "mantenimiento locativo",
+      "adecuaciones locativas",
+      "mantenimiento de instalaciones físicas",
+      "mantenimiento de infraestructura física",
+      "reparaciones locativas",
+      "mejoramiento de infraestructura educativa",
+      "pintura de fachada",
+      "impermeabilización de cubierta",
+      "mantenimiento de redes hidrosanitarias",
+      "adecuación de baterías sanitarias",
+      "mantenimiento preventivo y correctivo de la sede",
+      "obras menores de mantenimiento"
+    ]
+  },
+  {
+    "id": "obras-viales-redes",
+    "name": "Obras viales, acueducto y alcantarillado",
+    "description": "Construcción, rehabilitación y mantenimiento de vías, puentes, andenes y redes de acueducto, alcantarillado y drenaje; no incluye edificaciones, interventoría ni la venta de tubería o agregados sin obra.",
+    "unspscFamilies": ["7214"],
+    "keywords": [
+      "pavimentación de vías",
+      "mejoramiento de vías terciarias",
+      "rehabilitación de vía",
+      "mantenimiento de vías rurales",
+      "construcción de puente",
+      "construcción de andenes",
+      "optimización de redes de acueducto",
+      "construcción de alcantarillado",
+      "obras de drenaje",
+      "construcción de box culvert",
+      "parcheo de vías",
+      "obras de contención",
+      "construcción de placa huella",
+      "señalización vial"
+    ]
+  },
+  {
+    "id": "interventoria",
+    "name": "Interventoría de obras y contratos",
+    "description": "Interventoría y supervisión técnica, administrativa y financiera de contratos de obra y de otros contratos estatales; no incluye ejecutar la obra ni elaborar los estudios y diseños.",
+    "unspscFamilies": ["8110"],
+    "keywords": [
+      "interventoría técnica",
+      "interventoría integral",
+      "interventoría administrativa y financiera",
+      "interventoría a la obra",
+      "interventoría al contrato",
+      "supervisión técnica de obra",
+      "seguimiento y control de la obra",
+      "interventoría de estudios y diseños",
+      "interventoría del programa de alimentación escolar",
+      "control técnico de calidad de obra"
+    ]
+  },
+  {
+    "id": "estudios-disenos-ingenieria",
+    "name": "Estudios y diseños de ingeniería y arquitectura",
+    "description": "Consultoría para estudios técnicos, diseños, topografía, geotecnia y formulación de proyectos de infraestructura; no incluye la construcción ni la interventoría de las obras.",
+    "unspscFamilies": ["8110", "8115"],
+    "keywords": [
+      "estudios y diseños",
+      "diseños arquitectónicos",
+      "diseño estructural",
+      "levantamiento topográfico",
+      "estudio de suelos",
+      "estudios geotécnicos",
+      "diseños hidráulicos",
+      "estudios de prefactibilidad",
+      "formulación de proyectos",
+      "actualización de estudios técnicos",
+      "consultoría de ingeniería",
+      "avalúos comerciales"
+    ]
+  },
+  {
+    "id": "materiales-construccion",
+    "name": "Ferretería y materiales de construcción",
+    "description": "Venta y suministro de materiales de construcción, ferretería, herramientas y tubería; no incluye ejecutar obras ni prestar mano de obra de mantenimiento.",
+    "unspscFamilies": [
+      "3010",
+      "3011",
+      "3012",
+      "3013",
+      "3016",
+      "3116",
+      "2711",
+      "4017"
+    ],
+    "keywords": [
+      "suministro de materiales de construcción",
+      "materiales de ferretería",
+      "elementos de ferretería",
+      "suministro de cemento",
+      "suministro de agregados pétreos",
+      "suministro de tubería",
+      "herramientas manuales",
+      "suministro de pintura",
+      "hierro y acero de refuerzo",
+      "material de río",
+      "suministro de bloques y ladrillos",
+      "tejas y perfiles"
+    ]
+  },
+  {
+    "id": "transporte-pasajeros",
+    "name": "Transporte de pasajeros",
+    "description": "Servicio de transporte terrestre de personas (escolar, de funcionarios, especial o fluvial) con vehículos y conductores; no incluye transporte de carga, tiquetes aéreos ni la venta o el mantenimiento de vehículos.",
+    "unspscFamilies": ["7811"],
+    "keywords": [
+      "transporte escolar",
+      "transporte especial de pasajeros",
+      "servicio de transporte terrestre automotor",
+      "transporte de funcionarios",
+      "alquiler de vehículos con conductor",
+      "transporte de estudiantes",
+      "transporte fluvial de pasajeros",
+      "servicio de transporte para comisiones",
+      "transporte de personal",
+      "vehículos tipo camioneta con conductor"
+    ]
+  },
+  {
+    "id": "transporte-carga-mensajeria",
+    "name": "Transporte de carga, mudanzas y mensajería",
+    "description": "Transporte de carga, mudanzas, mensajería y correo certificado; no incluye transporte de pasajeros ni la organización logística de eventos.",
+    "unspscFamilies": ["7810", "7812"],
+    "keywords": [
+      "servicio de mensajería",
+      "correo certificado",
+      "mensajería expresa",
+      "transporte de carga",
+      "servicio de mudanza",
+      "traslado de bienes muebles",
+      "envío de correspondencia",
+      "distribución de correspondencia",
+      "transporte de mercancías",
+      "servicio de courier"
+    ]
+  },
+  {
+    "id": "mantenimiento-vehiculos",
+    "name": "Mantenimiento de vehículos y repuestos",
+    "description": "Mantenimiento preventivo y correctivo del parque automotor, con suministro de repuestos, llantas y lubricación en taller; no incluye la venta de vehículos ni el combustible.",
+    "unspscFamilies": ["7818", "2517"],
+    "keywords": [
+      "mantenimiento del parque automotor",
+      "mantenimiento preventivo y correctivo de vehículos",
+      "suministro de repuestos",
+      "suministro de llantas",
+      "mantenimiento de motocicletas",
+      "mantenimiento de maquinaria amarilla",
+      "servicio de taller automotriz",
+      "alineación y balanceo",
+      "cambio de aceite",
+      "latonería y pintura",
+      "baterías para vehículos"
+    ]
+  },
+  {
+    "id": "vehiculos-maquinaria",
+    "name": "Venta y alquiler de vehículos y maquinaria",
+    "description": "Venta de vehículos, motocicletas y maquinaria, y alquiler de maquinaria pesada; no incluye el transporte de pasajeros con conductor ni el mantenimiento de vehículos.",
+    "unspscFamilies": ["2510", "2518", "2210", "2410"],
+    "keywords": [
+      "adquisición de vehículos",
+      "compra de motocicletas",
+      "adquisición de camioneta",
+      "compra de ambulancia",
+      "adquisición de volqueta",
+      "alquiler de maquinaria pesada",
+      "alquiler de retroexcavadora",
+      "alquiler de maquinaria amarilla",
+      "adquisición de motoniveladora",
+      "compra de vehículo compactador"
+    ]
+  },
+  {
+    "id": "combustibles-lubricantes",
+    "name": "Combustibles y lubricantes",
+    "description": "Suministro de gasolina, ACPM, gas y lubricantes, normalmente en estación de servicio; no incluye el mantenimiento de los vehículos.",
+    "unspscFamilies": ["1510", "1512"],
+    "keywords": [
+      "suministro de combustible",
+      "gasolina corriente",
+      "suministro de acpm",
+      "combustible diésel",
+      "estación de servicio",
+      "suministro de lubricantes",
+      "aceites y lubricantes",
+      "gas propano",
+      "suministro de gas licuado",
+      "combustible para el parque automotor"
+    ]
+  },
+  {
+    "id": "tiquetes-alojamiento",
+    "name": "Tiquetes aéreos y alojamiento",
+    "description": "Agencias de viajes que suministran tiquetes aéreos y terrestres y reservas de alojamiento para funcionarios; no incluye la operación logística de eventos ni el transporte terrestre contratado por horas.",
+    "unspscFamilies": ["9012", "9011"],
+    "keywords": [
+      "suministro de tiquetes aéreos",
+      "tiquetes aéreos nacionales e internacionales",
+      "agencia de viajes",
+      "pasajes aéreos",
+      "reserva de hotel",
+      "servicio de alojamiento",
+      "hospedaje para funcionarios",
+      "tiquetes terrestres",
+      "desplazamiento de funcionarios"
+    ]
+  },
+  {
+    "id": "alimentacion-preparada",
+    "name": "Alimentación preparada y catering",
+    "description": "Preparación y entrega de comidas, refrigerios y raciones (incluida la alimentación escolar servida); no incluye el suministro de víveres sin preparar ni los mercados.",
+    "unspscFamilies": ["9010", "5019"],
+    "keywords": [
+      "suministro de refrigerios",
+      "alimentación escolar",
+      "programa de alimentación escolar",
+      "raciones preparadas en sitio",
+      "suministro de almuerzos",
+      "servicio de alimentación",
+      "servicio de catering",
+      "estación de café",
+      "suministro de alimentos preparados",
+      "complemento alimentario jornada mañana",
+      "alimentación para personas privadas de la libertad"
+    ]
+  },
+  {
+    "id": "viveres-mercados",
+    "name": "Víveres, mercados y ayuda alimentaria",
+    "description": "Suministro de víveres, abarrotes, carnes, frutas y verduras, y de mercados o kits alimentarios para población vulnerable; no incluye preparar y servir comidas.",
+    "unspscFamilies": [
+      "5011",
+      "5012",
+      "5013",
+      "5015",
+      "5016",
+      "5017",
+      "5018",
+      "5020",
+      "5022",
+      "5030",
+      "5040",
+      "9313"
+    ],
+    "keywords": [
+      "suministro de víveres",
+      "kits alimentarios",
+      "mercados para familias",
+      "ayuda humanitaria",
+      "paquetes alimentarios",
+      "suministro de abarrotes",
+      "suministro de carnes",
+      "frutas y verduras",
+      "ración para preparar",
+      "ayuda alimentaria",
+      "atención humanitaria de emergencia"
+    ]
+  },
+  {
+    "id": "programas-sociales",
+    "name": "Operación de programas sociales",
+    "description": "Operación de programas de atención a población (primera infancia, adulto mayor, discapacidad, víctimas, juventud) con personal propio; no incluye la sola entrega de mercados ni servicios de salud.",
+    "unspscFamilies": ["9314"],
+    "keywords": [
+      "atención integral a la primera infancia",
+      "atención al adulto mayor",
+      "centro de bienestar del adulto mayor",
+      "atención a población con discapacidad",
+      "atención a población víctima",
+      "programa de juventud",
+      "hogares comunitarios",
+      "desarrollo infantil",
+      "centro día",
+      "atención psicosocial",
+      "acompañamiento familiar"
+    ]
+  },
+  {
+    "id": "suministro-personal",
+    "name": "Suministro de personal temporal",
+    "description": "Empresas de servicios temporales que suministran trabajadores en misión a la entidad; no incluye contratos de prestación de servicios con personas naturales ni la operación de un servicio completo como aseo o vigilancia.",
+    "unspscFamilies": ["8011"],
+    "keywords": [
+      "empresa de servicios temporales",
+      "suministro de personal",
+      "trabajadores en misión",
+      "personal en misión",
+      "servicio temporal de personal",
+      "suministro de personal operativo",
+      "personal de apoyo temporal",
+      "servicios temporales de colaboración"
+    ]
+  },
+  {
+    "id": "seguros",
+    "name": "Seguros",
+    "description": "Pólizas de seguros que amparan los bienes, vehículos, personas y responsabilidades de la entidad, y su intermediación; no incluye las garantías que un contratista compra para su propio contrato.",
+    "unspscFamilies": ["8413"],
+    "keywords": [
+      "programa de seguros",
+      "póliza todo riesgo daño material",
+      "seguro obligatorio soat",
+      "póliza de automóviles",
+      "póliza de responsabilidad civil",
+      "seguro de vida grupo",
+      "póliza de manejo",
+      "intermediario de seguros",
+      "corredor de seguros",
+      "pólizas de seguros de la entidad"
+    ]
+  },
+  {
+    "id": "consultoria-gestion",
+    "name": "Consultoría en gestión y planeación",
+    "description": "Asesoría a entidades en planeación, procesos, gestión de calidad, talento humano, estudios técnicos no de ingeniería y fortalecimiento institucional; no incluye la asesoría jurídica o contable, la ingeniería ni el desarrollo de software.",
+    "unspscFamilies": ["8010", "8016"],
+    "keywords": [
+      "fortalecimiento institucional",
+      "asesoría en planeación",
+      "plan de desarrollo",
+      "sistema de gestión de calidad",
+      "modelo integrado de planeación y gestión",
+      "rediseño institucional",
+      "estudio de cargas laborales",
+      "plan estratégico",
+      "acompañamiento técnico a la entidad",
+      "actualización del plan de ordenamiento territorial",
+      "estratificación socioeconómica"
+    ]
+  },
+  {
+    "id": "gestion-documental",
+    "name": "Gestión documental y archivo",
+    "description": "Organización, digitalización, custodia y administración de archivos y correspondencia de la entidad; no incluye el desarrollo de software ni la mensajería física.",
+    "unspscFamilies": ["8016"],
+    "keywords": [
+      "gestión documental",
+      "organización de archivos",
+      "digitalización de documentos",
+      "tablas de retención documental",
+      "custodia de archivos",
+      "archivo central",
+      "intervención del fondo acumulado",
+      "programa de gestión documental",
+      "transferencias documentales",
+      "organización del archivo de gestión"
+    ]
+  },
+  {
+    "id": "asesoria-juridica-contable",
+    "name": "Asesoría jurídica, contable y revisoría fiscal",
+    "description": "Servicios de abogados, contadores, auditores y revisores fiscales para la entidad; no incluye la consultoría en planeación ni la gestión documental.",
+    "unspscFamilies": ["8012", "8411"],
+    "keywords": [
+      "asesoría jurídica",
+      "representación judicial",
+      "defensa judicial",
+      "revisoría fiscal",
+      "auditoría externa",
+      "asesoría contable",
+      "asesoría tributaria",
+      "saneamiento contable",
+      "cobro coactivo",
+      "depuración de cartera"
+    ]
+  },
+  {
+    "id": "desarrollo-software",
+    "name": "Desarrollo de software y servicios TI",
+    "description": "Desarrollo, implementación, soporte y mantenimiento de software a la medida, sitios web y sistemas de información, más servicios en la nube y mesa de ayuda; no incluye la reventa de licencias de software comercial ni la venta de equipos.",
+    "unspscFamilies": ["8111"],
+    "keywords": [
+      "desarrollo de software",
+      "sistema de información",
+      "desarrollo de aplicativo",
+      "portal web",
+      "aplicación móvil",
+      "soporte y mantenimiento del software",
+      "mesa de ayuda",
+      "servicios de nube",
+      "interoperabilidad",
+      "migración de datos",
+      "actualización del sitio web",
+      "fábrica de software"
+    ]
+  },
+  {
+    "id": "licencias-software",
+    "name": "Licencias de software",
+    "description": "Venta y renovación de licencias y suscripciones de software comercial (ofimática, antivirus, diseño, sistemas operativos); no incluye desarrollar software a la medida ni prestar soporte de aplicaciones propias.",
+    "unspscFamilies": ["4323"],
+    "keywords": [
+      "adquisición de licencias",
+      "renovación de licencias",
+      "licenciamiento de software",
+      "licencias de microsoft",
+      "licencia de antivirus",
+      "suscripción de software",
+      "licencias office",
+      "licencias de autocad",
+      "renovación del licenciamiento",
+      "licencias de uso perpetuo"
+    ]
+  },
+  {
+    "id": "equipos-computo",
+    "name": "Equipos de cómputo e impresoras",
+    "description": "Venta, alquiler y mantenimiento de computadores, portátiles, servidores, impresoras y periféricos; no incluye licencias de software, desarrollo de software ni redes de comunicaciones.",
+    "unspscFamilies": ["4320", "4321", "4410"],
+    "keywords": [
+      "adquisición de equipos de cómputo",
+      "computadores portátiles",
+      "computadores de escritorio",
+      "suministro de tóner",
+      "impresoras multifuncionales",
+      "mantenimiento de equipos de cómputo",
+      "alquiler de equipos de cómputo",
+      "tabletas para estudiantes",
+      "servidores y almacenamiento",
+      "periféricos",
+      "repuestos para equipos de cómputo",
+      "outsourcing de impresión"
+    ]
+  },
+  {
+    "id": "redes-telecomunicaciones",
+    "name": "Redes, conectividad y telecomunicaciones",
+    "description": "Cableado estructurado, redes de datos, internet, telefonía y radiocomunicaciones; no incluye la venta de computadores ni el desarrollo de software.",
+    "unspscFamilies": ["4322", "8111", "8311"],
+    "keywords": [
+      "servicio de internet",
+      "conectividad",
+      "cableado estructurado",
+      "red de datos",
+      "canal dedicado",
+      "puntos de red",
+      "telefonía ip",
+      "radios de comunicación",
+      "zonas wifi",
+      "switches y access point",
+      "fibra óptica"
+    ]
+  },
+  {
+    "id": "servicios-salud",
+    "name": "Prestación de servicios de salud",
+    "description": "Prestación de servicios de salud por IPS o profesionales (consulta, especialistas, laboratorio clínico, salud ocupacional, plan de intervenciones colectivas); no incluye la venta de medicamentos ni de dispositivos médicos.",
+    "unspscFamilies": ["8510", "8511", "8512"],
+    "keywords": [
+      "prestación de servicios de salud",
+      "plan de intervenciones colectivas",
+      "exámenes médicos ocupacionales",
+      "servicios de laboratorio clínico",
+      "atención médica especializada",
+      "servicios de odontología",
+      "jornadas de vacunación",
+      "atención prehospitalaria",
+      "servicio de ambulancia",
+      "salud mental",
+      "imágenes diagnósticas"
+    ]
+  },
+  {
+    "id": "distribucion-medicamentos",
+    "name": "Distribución de medicamentos",
+    "description": "Venta y distribución de medicamentos a hospitales y entidades; no incluye prestar servicios de salud ni vender dispositivos o insumos médicos.",
+    "unspscFamilies": [
+      "5110",
+      "5111",
+      "5112",
+      "5113",
+      "5114",
+      "5115",
+      "5116",
+      "5117",
+      "5118",
+      "5119",
+      "5120",
+      "5121"
+    ],
+    "keywords": [
+      "suministro de medicamentos",
+      "medicamentos de control especial",
+      "medicamentos pos",
+      "dispensación de medicamentos",
+      "productos farmacéuticos",
+      "medicamentos para el servicio farmacéutico",
+      "vacunas",
+      "soluciones parenterales",
+      "antibióticos",
+      "medicamentos de uso humano"
+    ]
+  },
+  {
+    "id": "dispositivos-medicos",
+    "name": "Dispositivos e insumos médicos",
+    "description": "Venta de dispositivos médicos, insumos hospitalarios, material de curación, odontológico y equipos biomédicos; no incluye medicamentos, servicios de salud ni reactivos de laboratorio.",
+    "unspscFamilies": [
+      "4213",
+      "4214",
+      "4215",
+      "4217",
+      "4218",
+      "4219",
+      "4220",
+      "4221",
+      "4222",
+      "4227",
+      "4229",
+      "4231",
+      "4232"
+    ],
+    "keywords": [
+      "dispositivos médicos",
+      "insumos médico quirúrgicos",
+      "material de curación",
+      "insumos odontológicos",
+      "equipos biomédicos",
+      "material médico quirúrgico",
+      "dotación hospitalaria",
+      "camillas",
+      "jeringas",
+      "guantes de examen",
+      "insumos hospitalarios",
+      "monitores de signos vitales"
+    ]
+  },
+  {
+    "id": "equipos-laboratorio",
+    "name": "Equipos y reactivos de laboratorio",
+    "description": "Venta de equipos, instrumentos de medición, reactivos y material de laboratorio para colegios, universidades y laboratorios; no incluye prestar servicios de laboratorio clínico ni dispositivos médicos.",
+    "unspscFamilies": ["4110", "4111", "4112"],
+    "keywords": [
+      "equipos de laboratorio",
+      "reactivos de laboratorio",
+      "material de vidrio de laboratorio",
+      "dotación de laboratorio",
+      "laboratorio de física",
+      "laboratorio de química",
+      "instrumentos de medición",
+      "calibración de equipos",
+      "microscopios",
+      "balanzas"
+    ]
+  },
+  {
+    "id": "dotacion-epp",
+    "name": "Dotación, uniformes y elementos de protección",
+    "description": "Suministro de vestido y calzado de labor, uniformes, elementos de protección personal y extintores; no incluye la vigilancia ni los implementos deportivos.",
+    "unspscFamilies": ["5310", "5311", "4618", "4619"],
+    "keywords": [
+      "dotación de vestido y calzado",
+      "vestido y calzado de labor",
+      "uniformes institucionales",
+      "elementos de protección personal",
+      "botas de seguridad",
+      "overoles",
+      "chalecos institucionales",
+      "recarga de extintores",
+      "suministro de extintores",
+      "elementos de seguridad industrial",
+      "camisetas estampadas"
+    ]
+  },
+  {
+    "id": "vigilancia-seguridad",
+    "name": "Vigilancia y seguridad privada",
+    "description": "Servicio de vigilancia con guardas y medios tecnológicos, y suministro e instalación de cámaras y alarmas; no incluye la dotación de uniformes ni el aseo.",
+    "unspscFamilies": ["9212", "4617"],
+    "keywords": [
+      "vigilancia y seguridad privada",
+      "vigilancia con medios humanos",
+      "medios tecnológicos",
+      "guardas de seguridad",
+      "servicio de vigilancia",
+      "circuito cerrado de televisión",
+      "cámaras de seguridad",
+      "sistema de alarmas",
+      "control de acceso",
+      "monitoreo de alarmas"
+    ]
+  },
+  {
+    "id": "papeleria-oficina",
+    "name": "Papelería y útiles de oficina",
+    "description": "Suministro de papelería, útiles de oficina y escolares; no incluye material didáctico especializado, impresión de piezas ni equipos de cómputo.",
+    "unspscFamilies": ["1411", "4411", "4412"],
+    "keywords": [
+      "elementos de papelería",
+      "útiles de oficina",
+      "útiles escolares",
+      "kits escolares",
+      "papel bond",
+      "resmas de papel",
+      "suministro de papelería",
+      "elementos de oficina",
+      "carpetas y archivadores",
+      "insumos de oficina"
+    ]
+  },
+  {
+    "id": "material-didactico",
+    "name": "Material didáctico y pedagógico",
+    "description": "Suministro de material didáctico, pedagógico, juguetes y textos para colegios y programas de infancia; no incluye papelería de oficina ni implementos deportivos.",
+    "unspscFamilies": ["6010", "6011", "6012", "6013", "6014"],
+    "keywords": [
+      "material didáctico",
+      "material pedagógico",
+      "dotación pedagógica",
+      "material lúdico",
+      "juguetes didácticos",
+      "kits pedagógicos",
+      "dotación para primera infancia",
+      "textos escolares",
+      "material de robótica educativa",
+      "instrumentos musicales"
+    ]
+  },
+  {
+    "id": "publicidad-comunicaciones",
+    "name": "Publicidad y comunicaciones",
+    "description": "Estrategias de comunicación, campañas publicitarias, pauta en medios, producción audiovisual y diseño gráfico; no incluye la impresión física de piezas ni la logística de eventos.",
+    "unspscFamilies": ["8210", "8213", "8214"],
+    "keywords": [
+      "estrategia de comunicaciones",
+      "campaña publicitaria",
+      "pauta publicitaria",
+      "difusión en medios de comunicación",
+      "producción audiovisual",
+      "diseño gráfico",
+      "cuñas radiales",
+      "manejo de redes sociales",
+      "registro fotográfico y fílmico",
+      "central de medios",
+      "piezas comunicativas"
+    ]
+  },
+  {
+    "id": "impresos-senalizacion",
+    "name": "Impresos, litografía y señalización",
+    "description": "Impresión de formatos, cartillas, libros y piezas publicitarias, y fabricación de avisos y señalética; no incluye el diseño de campañas ni la pauta en medios.",
+    "unspscFamilies": ["8212", "5510", "5512"],
+    "keywords": [
+      "servicios de impresión",
+      "impresión de cartillas",
+      "material impreso",
+      "litografía",
+      "impresión de formatos",
+      "pendones y pasacalles",
+      "señalética",
+      "avisos institucionales",
+      "fotocopias",
+      "impresión de libros",
+      "vallas publicitarias"
+    ]
+  },
+  {
+    "id": "logistica-eventos",
+    "name": "Operación logística de eventos",
+    "description": "Organización y operación logística de eventos, ferias, capacitaciones y actividades culturales y recreativas, con sonido, tarimas y refrigerios; no incluye la agencia de viajes como único servicio ni la pauta publicitaria.",
+    "unspscFamilies": ["8014", "8114", "9013", "9014"],
+    "keywords": [
+      "operador logístico",
+      "logística de eventos",
+      "organización de eventos",
+      "apoyo logístico",
+      "alquiler de sonido",
+      "tarima y sonido",
+      "actividades recreativas",
+      "eventos culturales",
+      "ferias y fiestas",
+      "actividades de bienestar",
+      "presentaciones artísticas",
+      "juegos deportivos"
+    ]
+  },
+  {
+    "id": "aseo-cafeteria",
+    "name": "Servicio de aseo y cafetería",
+    "description": "Servicio integral de aseo, limpieza y cafetería con personal en las sedes de la entidad; no incluye la venta de insumos sin personal ni la recolección de residuos.",
+    "unspscFamilies": ["7611"],
+    "keywords": [
+      "servicio integral de aseo y cafetería",
+      "servicio de aseo",
+      "aseo y desinfección de sedes",
+      "personal de aseo",
+      "operarias de aseo",
+      "limpieza de instalaciones",
+      "lavado de tanques",
+      "limpieza de vidrios en altura",
+      "lavado de fachadas"
+    ]
+  },
+  {
+    "id": "insumos-aseo-cafeteria",
+    "name": "Insumos de aseo y cafetería",
+    "description": "Venta de productos de limpieza, desinfección y cafetería (café, azúcar, agua, desechables) y canecas; no incluye prestar el servicio de aseo con personal.",
+    "unspscFamilies": ["4713", "4712", "2411", "5020"],
+    "keywords": [
+      "elementos de aseo",
+      "insumos de aseo",
+      "productos de limpieza",
+      "elementos de cafetería",
+      "insumos de cafetería",
+      "suministro de agua potable en botellón",
+      "papel higiénico",
+      "desinfectantes",
+      "bolsas de basura",
+      "puntos ecológicos",
+      "productos desechables"
+    ]
+  },
+  {
+    "id": "gestion-residuos",
+    "name": "Recolección y gestión de residuos",
+    "description": "Recolección, transporte, tratamiento y disposición final de residuos peligrosos, hospitalarios y especiales; no incluye estudios o planes ambientales ni el aseo de sedes.",
+    "unspscFamilies": ["7612"],
+    "keywords": [
+      "recolección de residuos peligrosos",
+      "residuos hospitalarios",
+      "disposición final de residuos",
+      "residuos biosanitarios",
+      "tratamiento de residuos",
+      "residuos de aparatos eléctricos",
+      "incineración",
+      "gestión integral de residuos sólidos",
+      "residuos de construcción y demolición",
+      "aprovechamiento de residuos"
+    ]
+  },
+  {
+    "id": "gestion-ambiental",
+    "name": "Consultoría y gestión ambiental",
+    "description": "Estudios, planes, monitoreos y programas ambientales, restauración ecológica y reforestación; no incluye la recolección de residuos ni la jardinería ornamental.",
+    "unspscFamilies": ["7710", "7711", "7712", "7713"],
+    "keywords": [
+      "plan de manejo ambiental",
+      "monitoreo de calidad del agua",
+      "estudio de impacto ambiental",
+      "restauración ecológica",
+      "reforestación",
+      "educación ambiental",
+      "conservación de cuencas",
+      "monitoreo de calidad del aire",
+      "plan de saneamiento y manejo de vertimientos",
+      "pago por servicios ambientales"
+    ]
+  },
+  {
+    "id": "control-plagas",
+    "name": "Fumigación y control de plagas",
+    "description": "Fumigación, desinsectación, desratización y control de vectores en sedes y espacios públicos; no incluye el aseo general ni la venta de insumos agrícolas.",
+    "unspscFamilies": ["7210", "1019"],
+    "keywords": [
+      "fumigación",
+      "control de plagas",
+      "desratización",
+      "desinsectación",
+      "control de vectores",
+      "control integrado de plagas",
+      "control de roedores",
+      "control de palomas",
+      "manejo integrado de plagas"
+    ]
+  },
+  {
+    "id": "jardineria-paisajismo",
+    "name": "Jardinería, poda y zonas verdes",
+    "description": "Mantenimiento de zonas verdes, jardines y parques, poda de árboles y paisajismo; no incluye reforestación de cuencas ni la venta de insumos agropecuarios.",
+    "unspscFamilies": ["7011", "1015", "1016"],
+    "keywords": [
+      "mantenimiento de zonas verdes",
+      "poda de árboles",
+      "corte de césped",
+      "rocería",
+      "guadaña",
+      "jardinería",
+      "paisajismo",
+      "mantenimiento de jardines",
+      "tala de árboles",
+      "mantenimiento de parques"
+    ]
+  },
+  {
+    "id": "insumos-agropecuarios",
+    "name": "Insumos y proyectos agropecuarios",
+    "description": "Suministro de semillas, abonos, concentrados, animales, herramientas y maquinaria agrícola para proyectos productivos, y servicios veterinarios; no incluye la jardinería urbana ni la gestión ambiental.",
+    "unspscFamilies": ["1010", "1012", "1015", "1017", "1019", "2110", "7012"],
+    "keywords": [
+      "proyectos productivos",
+      "insumos agropecuarios",
+      "kits agropecuarios",
+      "semillas certificadas",
+      "abonos y fertilizantes",
+      "alimento concentrado",
+      "pie de cría",
+      "especies menores",
+      "asistencia técnica agropecuaria",
+      "maquinaria agrícola",
+      "esterilización de caninos y felinos",
+      "huertas caseras"
+    ]
+  },
+  {
+    "id": "mobiliario",
+    "name": "Mobiliario",
+    "description": "Fabricación y venta de muebles de oficina, escolares, hospitalarios y para espacios públicos; no incluye electrodomésticos ni obras de adecuación.",
+    "unspscFamilies": ["5610", "5611", "5612"],
+    "keywords": [
+      "mobiliario escolar",
+      "mobiliario de oficina",
+      "pupitres",
+      "sillas ergonómicas",
+      "puestos de trabajo",
+      "mesas y sillas",
+      "archivadores rodantes",
+      "dotación de mobiliario",
+      "estanterías",
+      "mobiliario urbano",
+      "camarotes y colchones"
+    ]
+  },
+  {
+    "id": "mantenimiento-equipos",
+    "name": "Mantenimiento de equipos y aires acondicionados",
+    "description": "Mantenimiento preventivo y correctivo de aires acondicionados, plantas eléctricas, ascensores, equipos biomédicos e industriales; no incluye equipos de cómputo, vehículos ni instalaciones locativas.",
+    "unspscFamilies": ["7315", "4010"],
+    "keywords": [
+      "mantenimiento de aires acondicionados",
+      "mantenimiento de plantas eléctricas",
+      "mantenimiento de ascensores",
+      "mantenimiento de equipos biomédicos",
+      "mantenimiento de equipos industriales",
+      "mantenimiento de equipos de refrigeración",
+      "suministro e instalación de aire acondicionado",
+      "mantenimiento de motobombas",
+      "mantenimiento de equipos de gimnasio",
+      "mantenimiento de sistemas de bombeo"
+    ]
+  },
+  {
+    "id": "material-electrico",
+    "name": "Material eléctrico e iluminación",
+    "description": "Venta e instalación de material eléctrico, luminarias, alumbrado y sistemas de energía solar o de respaldo; no incluye obras civiles ni el mantenimiento de aires acondicionados.",
+    "unspscFamilies": ["3910", "3911", "3912", "2611"],
+    "keywords": [
+      "material eléctrico",
+      "luminarias led",
+      "alumbrado público",
+      "iluminación",
+      "paneles solares",
+      "sistemas solares fotovoltaicos",
+      "redes eléctricas",
+      "cableado eléctrico",
+      "transformadores",
+      "suministro de plantas eléctricas"
+    ]
+  },
+  {
+    "id": "electrodomesticos-audiovisuales",
+    "name": "Electrodomésticos, equipos de cocina y audiovisuales",
+    "description": "Venta de electrodomésticos, equipos de cocina industrial, menaje, televisores, video beams y equipos de sonido; no incluye computadores ni alquiler de sonido para eventos.",
+    "unspscFamilies": ["4810", "5214", "5215", "5216", "4511"],
+    "keywords": [
+      "electrodomésticos",
+      "equipos de cocina industrial",
+      "menaje de cocina",
+      "neveras",
+      "estufas industriales",
+      "televisores",
+      "video beam",
+      "equipos audiovisuales",
+      "equipos de sonido",
+      "dotación de restaurantes escolares",
+      "pantallas interactivas"
+    ]
+  },
+  {
+    "id": "implementos-deportivos",
+    "name": "Implementos deportivos y parques",
+    "description": "Venta de implementos deportivos, trofeos, gimnasios al aire libre y parques infantiles; no incluye organizar eventos deportivos ni uniformes de dotación laboral.",
+    "unspscFamilies": ["4910", "4916", "4917", "4920", "4921", "4922", "4924"],
+    "keywords": [
+      "implementos deportivos",
+      "elementos deportivos",
+      "uniformes deportivos",
+      "balones",
+      "trofeos y medallas",
+      "gimnasio al aire libre",
+      "parque infantil",
+      "dotación deportiva",
+      "mallas y arcos",
+      "juegos biosaludables"
+    ]
+  },
+  {
+    "id": "capacitacion-formacion",
+    "name": "Capacitación y formación",
+    "description": "Cursos, diplomados, talleres y programas de formación para funcionarios o comunidad; no incluye la logística de eventos sin contenido formativo ni la consultoría.",
+    "unspscFamilies": ["8610", "8611"],
+    "keywords": [
+      "capacitación a funcionarios",
+      "diplomado",
+      "plan institucional de capacitación",
+      "programa de formación",
+      "talleres de formación",
+      "cursos de formación",
+      "formación docente",
+      "curso de trabajo en alturas",
+      "certificación de competencias",
+      "seminario"
+    ]
+  }
+]

@@ -115,6 +115,71 @@ Two downloads from `community.secop.gov.co/Public/Archive/RetrieveFile/Index`, b
 was specific to curl's default user agent. One request proves nothing about rate limits, so the
 upload fallback stays in the design.
 
+## 5. UNSPSC families of competitive contracts
+
+```bash
+./05-category-families.sh
+```
+
+Run on 2026-11-15 in one request (≈3 s, no narrowing needed). Contracts in `jbjy-vk9h` signed since
+2025-01-01, all departments, with `modalidad_de_contratacion` in: Mínima cuantía, Selección Abreviada
+de Menor Cuantía, Selección abreviada subasta inversa, Concurso de méritos abierto, Licitación
+pública, Licitación pública Obra Publica, Contratación régimen especial (con ofertas), Licitación
+Pública Acuerdo Marco de Precios, Seleccion Abreviada Menor Cuantia Sin Manifestacion Interes.
+**149,300 contracts** in 7,685 distinct codes; 7,858 (5.3%) are `UNSPECIFIED`. Codes rolled up to
+the family (`V1.80111600` → `8011`); share is of all 149,300.
+
+| # | Family | Contracts | Share | # | Family | Contracts | Share |
+|---|---|---|---|---|---|---|---|
+| 1 | 7210 | 8,437 | 5.7% | 41 | 9011 | 777 | 0.5% |
+| 2 | 9314 | 5,017 | 3.4% | 42 | 4619 | 775 | 0.5% |
+| 3 | 8011 | 4,751 | 3.2% | 43 | 3912 | 761 | 0.5% |
+| 4 | 8413 | 4,097 | 2.7% | 44 | 8610 | 754 | 0.5% |
+| 5 | 8110 | 4,089 | 2.7% | 45 | 9014 | 748 | 0.5% |
+| 6 | 8010 | 4,075 | 2.7% | 46 | 4010 | 732 | 0.5% |
+| 7 | 7811 | 3,862 | 2.6% | 47 | 8212 | 728 | 0.5% |
+| 8 | 9010 | 3,856 | 2.6% | 48 | 7212 | 725 | 0.5% |
+| 9 | 7215 | 3,744 | 2.5% | 49 | 5020 | 721 | 0.5% |
+| 10 | 7818 | 3,376 | 2.3% | 50 | 4322 | 688 | 0.5% |
+| 11 | 5310 | 2,882 | 1.9% | 51 | 2711 | 650 | 0.4% |
+| 12 | 8111 | 2,829 | 1.9% | 52 | 4110 | 626 | 0.4% |
+| 13 | 8014 | 2,812 | 1.9% | 53 | 1012 | 605 | 0.4% |
+| 14 | 8512 | 2,750 | 1.8% | 54 | 8016 | 581 | 0.4% |
+| 15 | 1510 | 2,445 | 1.6% | 55 | 5512 | 571 | 0.4% |
+| 16 | 4321 | 2,212 | 1.5% | 56 | 4810 | 520 | 0.3% |
+| 17 | 7214 | 2,142 | 1.4% | 57 | 5611 | 520 | 0.3% |
+| 18 | 8114 | 2,100 | 1.4% | 58 | 1512 | 500 | 0.3% |
+| 19 | 1411 | 2,044 | 1.4% | 59 | 4910 | 500 | 0.3% |
+| 20 | 4323 | 1,911 | 1.3% | 60 | 8013 | 473 | 0.3% |
+| 21 | 9313 | 1,871 | 1.3% | 61 | 5216 | 452 | 0.3% |
+| 22 | 4412 | 1,692 | 1.1% | 62 | 7011 | 449 | 0.3% |
+| 23 | 4618 | 1,591 | 1.1% | 63 | 9413 | 446 | 0.3% |
+| 24 | 8210 | 1,408 | 0.9% | 64 | 3911 | 442 | 0.3% |
+| 25 | 4111 | 1,298 | 0.9% | 65 | 7012 | 437 | 0.3% |
+| 26 | 8510 | 1,236 | 0.8% | 66 | 9512 | 432 | 0.3% |
+| 27 | 4713 | 1,131 | 0.8% | 67 | 9210 | 425 | 0.3% |
+| 28 | 4410 | 1,129 | 0.8% | 68 | 1015 | 414 | 0.3% |
+| 29 | 5610 | 1,097 | 0.7% | 69 | 3011 | 413 | 0.3% |
+| 30 | 9212 | 1,029 | 0.7% | 70 | 5011 | 411 | 0.3% |
+| 31 | 7710 | 992 | 0.7% | 71 | 4617 | 410 | 0.3% |
+| 32 | 7315 | 976 | 0.7% | 72 | 2411 | 409 | 0.3% |
+| 33 | 2510 | 909 | 0.6% | 73 | 2611 | 406 | 0.3% |
+| 34 | 6010 | 904 | 0.6% | 74 | 4511 | 405 | 0.3% |
+| 35 | 7612 | 895 | 0.6% | 75 | 8310 | 405 | 0.3% |
+| 36 | 5019 | 883 | 0.6% | 76 | 9111 | 404 | 0.3% |
+| 37 | 7810 | 876 | 0.6% | 77 | 4217 | 402 | 0.3% |
+| 38 | 7611 | 849 | 0.6% | 78 | 9012 | 397 | 0.3% |
+| 39 | 3116 | 814 | 0.5% | 79 | 4214 | 394 | 0.3% |
+| 40 | 2517 | 789 | 0.5% | 80 | 2410 | 385 | 0.3% |
+
+The top 80 families hold 75.7% of the contracts. Medicines (segment 51) are absent: the largest
+family, `5110`, has 159 contracts, so hospitals buy them mostly outside these methods.
+
+**Conclusion:** with direct contracting excluded, no family dominates (the largest is 5.7%), so the
+48 categories in `apps/api/src/categories/categories.json` cover 75 of the top 80 families (74.3%
+of all contracts; 82.7% counting every family they list), leaving out `8013` real estate, `9413`, `9210`, `8310`
+utilities and `9111`, each ≤ 0.3%.
+
 ## Open items
 
 - Re-run checks 1 and 2 with the default (biddable) filter when `p6dx-8zbt` is restored.
