@@ -18,7 +18,7 @@ export function DocumentList({ documents }: { documents: DocumentView[] }) {
       </p>
     );
   return (
-    <ul className="space-y-2">
+    <ul aria-live="polite" className="space-y-2">
       {documents.map((d) => (
         <li
           key={d.id}

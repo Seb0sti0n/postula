@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ProcessPage from './page';
 
@@ -106,5 +107,42 @@ describe('ProcessPage', () => {
     unmount();
     await tick(30_000);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed poll is retried', async () => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json(detail('pending')))
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue(Response.json(detail('parsed')));
+    render(<ProcessPage />);
+    await screen.findByText('Leyendo…');
+    await tick(3000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await tick(3000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await screen.findByText('Leído');
+    expect(screen.queryByText('No pudimos cargar el proceso.')).toBeNull();
+  });
+
+  it('re-uploading the same file keeps one row', async () => {
+    fetchMock.mockImplementation((u: string, init?: RequestInit) =>
+      Promise.resolve(
+        init?.method === 'POST'
+          ? Response.json(doc('d0', 'parsed'), { status: 201 })
+          : Response.json(detail('parsed')),
+      ),
+    );
+    render(<ProcessPage />);
+    await screen.findByText('Pliego d0');
+    await userEvent.click(screen.getByRole('button', { name: 'Subir un PDF' }));
+    const file = new File(['%PDF-'], 'p.pdf', { type: 'application/pdf' });
+    await userEvent.upload(screen.getByLabelText('Subir PDF'), file);
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some((c) => c[1]?.method === 'POST')).toBe(
+        true,
+      ),
+    );
+    await tick(10);
+    expect(screen.getAllByText('Pliego d0')).toHaveLength(1);
   });
 });

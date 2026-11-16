@@ -78,4 +78,10 @@ describe('UploadBox', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(message);
     expect(onUploaded).not.toHaveBeenCalled();
   });
+
+  it('has a visible label for the file input', () => {
+    const { input } = setup();
+    expect(input.labels?.[0]?.className ?? '').not.toContain('sr-only');
+    expect(screen.getByText('Subir PDF').className).not.toContain('sr-only');
+  });
 });

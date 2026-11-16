@@ -50,4 +50,10 @@ describe('DocumentList', () => {
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
+
+  it('document statuses are in a polite live region', () => {
+    const { container } = render(<DocumentList documents={[doc('pending')]} />);
+    const region = container.querySelector('[aria-live="polite"]');
+    expect(region?.textContent).toContain('Leyendo…');
+  });
 });

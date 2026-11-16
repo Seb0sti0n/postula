@@ -56,7 +56,7 @@ export function UploadBox({
         máximo 20 MB). Los PDF escaneados todavía no se pueden leer.
       </p>
       <label className="block">
-        <span className="sr-only">Subir PDF</span>
+        <span className="mb-1 block text-sm font-semibold">Subir PDF</span>
         <input
           type="file"
           accept="application/pdf,.pdf"

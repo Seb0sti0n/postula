@@ -35,6 +35,10 @@ function ProcessView() {
     const ctrl = new AbortController();
     const started = Date.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const again = () => {
+      if (!ctrl.signal.aborted && Date.now() - started < POLL_MAX_MS)
+        timer = setTimeout(tick, POLL_MS);
+    };
     const tick = async () => {
       try {
         const res = await fetch(
@@ -47,15 +51,12 @@ function ProcessView() {
         const detail = (await res.json()) as ProcessDetail;
         if (ctrl.signal.aborted) return;
         setLoad({ kind: 'ready', detail });
-        if (
-          detail.documents.some(reading) &&
-          Date.now() - started < POLL_MAX_MS
-        )
-          timer = setTimeout(tick, POLL_MS);
+        if (detail.documents.some(reading)) again();
       } catch {
-        // Keep what is on screen when a poll fails; only a first load shows the error.
-        if (!ctrl.signal.aborted)
-          setLoad((l) => (l.kind === 'ready' ? l : { kind: 'error' }));
+        // Keep what is on screen and retry within the window; a first load that never succeeds shows the error.
+        if (ctrl.signal.aborted) return;
+        setLoad((l) => (l.kind === 'ready' ? l : { kind: 'error' }));
+        again();
       }
     };
     void tick();
@@ -70,7 +71,12 @@ function ProcessView() {
       l.kind === 'ready'
         ? {
             kind: 'ready',
-            detail: { ...l.detail, documents: [...l.detail.documents, doc] },
+            detail: {
+              ...l.detail,
+              documents: l.detail.documents.some((d) => d.id === doc.id)
+                ? l.detail.documents.map((d) => (d.id === doc.id ? doc : d))
+                : [...l.detail.documents, doc],
+            },
           }
         : l,
     );
