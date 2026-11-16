@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CATEGORIES, getCategory } from '../categories/categories.js';
+import { DEPARTMENTS } from './departments.js';
 
 const knownIds = new Set(CATEGORIES.map((c) => c.id));
 
@@ -11,7 +12,10 @@ export const companyProfileSchema = z
       .max(3)
       .refine((ids) => new Set(ids).size === ids.length, 'Repeated category'),
     description: z.string().trim().max(1000),
-    departments: z.array(z.string()),
+    departments: z
+      .array(z.enum(DEPARTMENTS))
+      .max(DEPARTMENTS.length)
+      .refine((d) => new Set(d).size === d.length, 'Repeated department'),
     minCop: z.number().int().nonnegative().nullable(),
     maxCop: z.number().int().nonnegative().nullable(),
   })

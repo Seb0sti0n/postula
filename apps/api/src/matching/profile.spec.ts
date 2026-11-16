@@ -1,4 +1,5 @@
 import { CATEGORIES } from '../categories/categories.js';
+import { DEPARTMENTS } from './departments.js';
 import { companyProfileSchema } from './profile.js';
 
 const [a, b, c, d] = CATEGORIES.map((x) => x.id);
@@ -38,5 +39,39 @@ describe('companyProfileSchema', () => {
       companyProfileSchema.safeParse({ ...base, description: 'x'.repeat(1001) })
         .success,
     ).toBe(false);
+  });
+
+  it('accepts known departments', () => {
+    const departments = ['Distrito Capital de Bogotá', 'Antioquia'];
+    expect(
+      companyProfileSchema.safeParse({ ...base, departments }).success,
+    ).toBe(true);
+  });
+
+  it('rejects an unknown department', () => {
+    expect(
+      companyProfileSchema.safeParse({ ...base, departments: ['Bogota'] })
+        .success,
+    ).toBe(false);
+  });
+
+  it('rejects repeated departments', () => {
+    expect(
+      companyProfileSchema.safeParse({
+        ...base,
+        departments: ['Meta', 'Meta'],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('accepts no departments as the whole country', () => {
+    expect(
+      companyProfileSchema.safeParse({ ...base, departments: [] }).success,
+    ).toBe(true);
+  });
+
+  it('DEPARTMENTS has 33 distinct values', () => {
+    expect(DEPARTMENTS).toHaveLength(33);
+    expect(new Set(DEPARTMENTS).size).toBe(33);
   });
 });
