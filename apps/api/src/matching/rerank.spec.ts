@@ -101,4 +101,24 @@ describe('rerank', () => {
     expect(calls[0].prompt).toContain('hacemos zorgblat a la medida');
     expect(calls[0].prompt).toContain('ENTIDAD a');
   });
+
+  it('keeps the prompt text byte-identical, since prompts are cache keys', async () => {
+    const { llm, calls } = fakeLlm([]);
+    const p = (id: string, basePriceCop: number | null, description: string) =>
+      ({
+        id,
+        entity: `ENTIDAD <${id}>`,
+        reference: id === 'a' ? null : 'REF',
+        description,
+        modality: 'Mínima cuantía',
+        basePriceCop,
+      }) as ProcessRecord;
+    await rerank(llm, 'm', { ...profile, description: 'hacemos zorgblat' }, [
+      p('a', 1234567, 'Compra <b>x</b>'),
+      p('b', null, 'Otra'),
+    ]);
+    expect(calls[0].prompt).toBe(
+      'Company categories:\n- Desarrollo de software y servicios TI: Desarrollo, implementación, soporte y mantenimiento de software a la medida, sitios web y sistemas de información, más servicios en la nube y mesa de ayuda; no incluye la reventa de licencias de software comercial ni la venta de equipos.\n\nThe owner describes the business:\nhacemos zorgblat\n\nCandidate processes:\n\n<process>\nid: a\nEntity: ENTIDAD ‹a›\nReference: -\nContracting method: Mínima cuantía\nBase price: $1.234.567 COP\nDescription: Compra ‹b›x‹/b›\n</process>\n\n<process>\nid: b\nEntity: ENTIDAD ‹b›\nReference: REF\nContracting method: Mínima cuantía\nBase price: no indicado\nDescription: Otra\n</process>',
+    );
+  });
 });

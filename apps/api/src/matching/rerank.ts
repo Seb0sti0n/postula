@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Llm } from '../llm/llm.js';
 import type { ProcessRecord } from '../processes/processes.repository.js';
 import { profileText, type CompanyProfile } from './profile.js';
+import { processBlock } from './prompt-text.js';
 
 const DESCRIPTION_CHARS = 600;
 const REASON_CHARS = 140;
@@ -18,28 +19,6 @@ const answerSchema = z.object({
   matches: z.array(z.object({ id: z.string(), reason: z.string() })),
 });
 
-// Public text must not be able to close the <process> delimiter.
-const defang = (text: string) => text.replaceAll('<', '‹').replaceAll('>', '›');
-
-function candidateText(p: ProcessRecord): string {
-  const price =
-    p.basePriceCop === null
-      ? 'no indicado'
-      : `$${p.basePriceCop.toLocaleString('es-CO')} COP`;
-  return [
-    '<process>',
-    defang(`id: ${p.id}`),
-    defang(`Entity: ${p.entity}`),
-    defang(`Reference: ${p.reference ?? '-'}`),
-    defang(`Contracting method: ${p.modality}`),
-    `Base price: ${price}`,
-    defang(
-      `Description: ${Array.from(p.description).slice(0, DESCRIPTION_CHARS).join('')}`,
-    ),
-    '</process>',
-  ].join('\n');
-}
-
 /** One LLM call: the candidates that fit `profile`, best first, each with a short Spanish reason. */
 export async function rerank(
   llm: Llm,
@@ -50,7 +29,7 @@ export async function rerank(
   const { object } = await llm.generateObject({
     model,
     system: RERANK_SYSTEM,
-    prompt: `${profileText(profile)}\n\nCandidate processes:\n\n${candidates.map(candidateText).join('\n\n')}`,
+    prompt: `${profileText(profile)}\n\nCandidate processes:\n\n${candidates.map((c) => processBlock(c, DESCRIPTION_CHARS)).join('\n\n')}`,
     schema: answerSchema,
     schemaName: 'RerankedMatches',
   });
