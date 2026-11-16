@@ -3,10 +3,14 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { llmCacheKey } from '../llm/file-cached-llm.js';
 import type { Llm, LlmRequest } from '../llm/llm.js';
-import type { MatchingService } from '../matching/matching.service.js';
+import {
+  CANDIDATES,
+  type MatchingService,
+} from '../matching/matching.service.js';
 import { profileText, type CompanyProfile } from '../matching/profile.js';
 import { processBlock } from '../matching/prompt-text.js';
 import type { ProcessRecord } from '../processes/processes.repository.js';
+import { K } from './metrics.js';
 
 export type EvalProfile = CompanyProfile & { id: string; name: string };
 /** Profile id → process id → the judge's label. */
@@ -47,22 +51,34 @@ export function loadProfiles(dir = EVALS_DIR): EvalProfile[] {
   return JSON.parse(readFileSync(join(dir, 'profiles.json'), 'utf8'));
 }
 
-/** The union, by id, of the top 30 keyword, top 30 embedding and top 50 hybrid results. */
+/**
+ * Everything some eval config can serve: the top K of the keyword and embedding rankings (each fused from 50),
+ * and all 50 hybrid candidates, plain and with `extraTerms`, since the re-rankers pick from those.
+ */
 export async function poolFor(
   matching: MatchingService,
   profile: EvalProfile,
   now: Date,
+  extraTerms: string[],
 ): Promise<ProcessRecord[]> {
   const pool = new Map<string, ProcessRecord>();
-  const runs = [
-    { mode: 'keywords', limit: 30 },
-    { mode: 'embeddings', limit: 30 },
-    { mode: 'hybrid', limit: 50 },
-  ] as const;
-  for (const { mode, limit } of runs) {
-    for (const p of await matching.retrieve(profile, { now, mode, limit })) {
-      pool.set(p.id, p);
-    }
+  const add = (records: ProcessRecord[]) => {
+    for (const p of records) pool.set(p.id, p);
+  };
+  const limit = CANDIDATES;
+  for (const mode of ['keywords', 'embeddings'] as const) {
+    add((await matching.retrieve(profile, { now, mode, limit })).slice(0, K));
+  }
+  add(await matching.retrieve(profile, { now, mode: 'hybrid', limit }));
+  if (extraTerms.length > 0) {
+    add(
+      await matching.retrieve(profile, {
+        now,
+        mode: 'hybrid',
+        limit,
+        extraTerms,
+      }),
+    );
   }
   return [...pool.values()];
 }

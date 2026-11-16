@@ -65,25 +65,51 @@ function fakeLlm(mangle: (ids: string[], call: number) => string[] = (i) => i) {
 }
 
 describe('poolFor', () => {
-  it('pools the union of the three retrievals without duplicates', async () => {
-    const byMode: Record<string, ProcessRecord[]> = {
-      keywords: [proc('a'), proc('b')],
-      embeddings: [proc('b'), proc('c')],
-      hybrid: [proc('c'), proc('a'), proc('d')],
-    };
-    const retrieve = vi.fn(async (_p, o: { mode: string }) => byMode[o.mode]);
-    const matching = { retrieve } as unknown as MatchingService;
-
-    const pool = await poolFor(matching, profile, NOW);
-
-    expect(pool.map((p) => p.id).sort()).toEqual(['a', 'b', 'c', 'd']);
-    expect(retrieve.mock.calls.map(([, o]) => o)).toEqual(
-      expect.arrayContaining([
-        { now: NOW, mode: 'keywords', limit: 30 },
-        { now: NOW, mode: 'embeddings', limit: 30 },
-        { now: NOW, mode: 'hybrid', limit: 50 },
-      ]),
+  // keywords and embeddings serve 20 each; hybrid fuses 3; hybrid with the expanded terms 2.
+  const many = (prefix: string, n: number) =>
+    Array.from({ length: n }, (_, i) => proc(`${prefix}${i}`));
+  const fakeMatching = () => {
+    const retrieve = vi.fn(
+      async (_p, o: { mode: string; extraTerms?: string[] }) =>
+        o.mode === 'keywords'
+          ? many('k', 20)
+          : o.mode === 'embeddings'
+            ? [proc('k0'), ...many('e', 19)]
+            : o.extraTerms?.length
+              ? [proc('x0'), proc('h0')]
+              : [proc('h0'), proc('h1'), proc('k19')],
     );
+    return { retrieve, matching: { retrieve } as unknown as MatchingService };
+  };
+
+  it('pools the served top K of keywords and embeddings, all hybrid and all expanded candidates', async () => {
+    const { retrieve, matching } = fakeMatching();
+
+    const pool = await poolFor(matching, profile, NOW, ['suministro de']);
+
+    expect(pool.map((p) => p.id).sort()).toEqual(
+      [
+        ...many('k', 15),
+        ...many('e', 14),
+        proc('h0'),
+        proc('h1'),
+        proc('k19'),
+        proc('x0'),
+      ]
+        .map((p) => p.id)
+        .sort(),
+    );
+    expect(retrieve.mock.calls.map(([, o]) => o)).toEqual([
+      { now: NOW, mode: 'keywords', limit: 50 },
+      { now: NOW, mode: 'embeddings', limit: 50 },
+      { now: NOW, mode: 'hybrid', limit: 50 },
+      { now: NOW, mode: 'hybrid', limit: 50, extraTerms: ['suministro de'] },
+    ]);
+  });
+
+  it('skips the expanded retrieval when there are no extra terms', async () => {
+    const { retrieve, matching } = fakeMatching();
+    await poolFor(matching, profile, NOW, []);
     expect(retrieve).toHaveBeenCalledTimes(3);
   });
 });

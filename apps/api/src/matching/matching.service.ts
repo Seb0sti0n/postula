@@ -15,6 +15,9 @@ import type { CompanyProfile } from './profile.js';
 import { rerank } from './rerank.js';
 import { embeddingQuery, keywordTerms } from './search-terms.js';
 
+/** How many fused candidates the re-ranker sees. */
+export const CANDIDATES = 50;
+
 export type RetrievalMode = 'keywords' | 'embeddings' | 'hybrid';
 
 export type Match = { process: ProcessRecord; reason: string | null };
@@ -61,7 +64,7 @@ export class MatchingService {
     }
     const candidates = await this.retrieve(profile, {
       now,
-      limit: 50,
+      limit: CANDIDATES,
       extraTerms,
     });
     const degraded = (): MatchResult => ({
@@ -111,7 +114,7 @@ export class MatchingService {
       extraTerms?: string[];
     } = {},
   ): Promise<ProcessRecord[]> {
-    const { now = new Date(), mode = 'hybrid', limit = 50 } = options;
+    const { now = new Date(), mode = 'hybrid', limit = CANDIDATES } = options;
     const filters: SearchFilters = {
       now,
       departments: profile.departments,

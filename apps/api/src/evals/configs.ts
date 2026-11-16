@@ -1,5 +1,26 @@
-import type { MatchingService } from '../matching/matching.service.js';
+import {
+  CANDIDATES,
+  type MatchingService,
+  type RetrievalMode,
+} from '../matching/matching.service.js';
 import { K, type EvalConfig } from './metrics.js';
+
+/**
+ * A plain retrieval config, ranked the way the product ranks: fuse the 50 candidates, serve the first K.
+ * Asking retrieve() for K directly would cut each list before the content_key collapse and the fusion.
+ */
+export function retrievalConfig(
+  matching: MatchingService,
+  mode: RetrievalMode,
+): EvalConfig {
+  return {
+    name: mode,
+    run: async (profile, now) =>
+      (await matching.retrieve(profile, { now, mode, limit: CANDIDATES }))
+        .slice(0, K)
+        .map((p) => p.id),
+  };
+}
 
 export const RERANK_CONFIG = 'hybrid+rerank';
 

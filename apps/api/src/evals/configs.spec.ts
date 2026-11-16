@@ -1,6 +1,10 @@
 import type { MatchingService } from '../matching/matching.service.js';
 import type { EvalProfile } from './judge.js';
-import { expandRerankConfig, rerankConfig } from './configs.js';
+import {
+  expandRerankConfig,
+  rerankConfig,
+  retrievalConfig,
+} from './configs.js';
 
 const profile = { id: 'p1' } as EvalProfile;
 const NOW = new Date('2026-11-30T00:00:00Z');
@@ -56,5 +60,23 @@ describe('expandRerankConfig', () => {
     await expect(config.run(profile, NOW)).rejects.toThrow(
       're-rank degraded for profile p1',
     );
+  });
+});
+
+describe('retrievalConfig', () => {
+  it('ranks the 50 candidates the product fuses, then serves the first K in order', async () => {
+    const ids = Array.from({ length: 50 }, (_, i) => `p${i}`);
+    const retrieve = vi.fn(async () => ids.map((id) => ({ id })));
+    const config = retrievalConfig(
+      { retrieve } as unknown as MatchingService,
+      'keywords',
+    );
+    expect(config.name).toBe('keywords');
+    expect(await config.run(profile, NOW)).toEqual(ids.slice(0, 15));
+    expect(retrieve).toHaveBeenCalledWith(profile, {
+      now: NOW,
+      mode: 'keywords',
+      limit: 50,
+    });
   });
 });

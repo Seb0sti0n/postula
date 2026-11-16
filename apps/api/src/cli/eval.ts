@@ -16,6 +16,7 @@ import {
   loadProfiles,
   poolFor,
   qrelsJson,
+  type EvalProfile,
   type Qrels,
 } from '../evals/judge.js';
 import {
@@ -31,6 +32,7 @@ import {
   RERANK_CONFIG,
   expandRerankConfig,
   rerankConfig,
+  retrievalConfig,
 } from '../evals/configs.js';
 import { runEval } from '../evals/runner.js';
 import {
@@ -41,10 +43,11 @@ import {
   renderMarkdown,
   renderTable,
 } from '../evals/report.js';
-import { K, type EvalConfig } from '../evals/metrics.js';
+import type { EvalConfig } from '../evals/metrics.js';
 import { freezeSnapshot, loadSnapshot } from '../evals/snapshot.js';
-import { FileCachedLlm } from '../llm/file-cached-llm.js';
+import { FileCachedLlm, LlmCacheMissError } from '../llm/file-cached-llm.js';
 import { AiSdkLlm, type Llm } from '../llm/llm.js';
+import { expandTerms } from '../matching/expand.js';
 import {
   MatchingService,
   type RetrievalMode,
@@ -115,11 +118,28 @@ async function judge(): Promise<void> {
   const qrels = readQrels();
   await withSnapshot(async (db, now) => {
     const matching = matchingFor(db);
+    // Shares its recordings with `pnpm eval run`; --estimate never calls the API.
+    const llm = new FileCachedLlm(
+      estimate ? null : new AiSdkLlm(apiKey!),
+      join(EVALS_DIR, 'cache', 'llm'),
+    );
+    // The terms match({ expand: true }) searches with: same model, prompt and schema, so the same recording.
+    // A failure stops the run: without them the pool misses what hybrid+expand+rerank serves.
+    const expansion = (profile: EvalProfile) =>
+      expandTerms(llm, config.rerankModel, profile);
     if (estimate) {
       const prompts: string[] = [];
+      const unexpanded: string[] = [];
       let pairs = 0;
       for (const profile of profiles) {
-        const pool = await poolFor(matching, profile, now);
+        let terms: string[] = [];
+        try {
+          terms = await expansion(profile);
+        } catch (error) {
+          if (!(error instanceof LlmCacheMissError)) throw error;
+          unexpanded.push(profile.id);
+        }
+        const pool = await poolFor(matching, profile, now, terms);
         const batches = judgeBatches(profile, pool, qrels[profile.id] ?? {});
         pairs += batches.reduce((n, b) => n + b.ids.length, 0);
         prompts.push(...batches.map((b) => b.prompt));
@@ -129,14 +149,16 @@ async function judge(): Promise<void> {
       console.log(
         `Estimated input tokens: ${estimateInputTokens(prompts)} (prompt characters / 4)`,
       );
+      if (unexpanded.length > 0) {
+        console.log(
+          `Low estimate: no recorded term expansion for ${unexpanded.join(', ')}, so their expanded candidates are not counted.`,
+        );
+      }
       return;
     }
-    const llm = new FileCachedLlm(
-      new AiSdkLlm(apiKey!),
-      join(EVALS_DIR, 'cache', 'llm'),
-    );
     for (const [i, profile] of profiles.entries()) {
-      const pool = await poolFor(matching, profile, now);
+      const terms = await expansion(profile);
+      const pool = await poolFor(matching, profile, now, terms);
       const known = qrels[profile.id] ?? {};
       qrels[profile.id] = await judgePool(
         llm,
@@ -243,14 +265,11 @@ async function run(): Promise<void> {
       join(EVALS_DIR, 'cache', 'llm'),
     );
     const matching = matchingFor(db, args.record, llm);
-    const configs: EvalConfig[] = MODES.map((mode) => ({
-      name: mode,
-      run: async (profile: (typeof profiles)[number], at: Date) =>
-        (await matching.retrieve(profile, { now: at, mode, limit: K })).map(
-          (p) => p.id,
-        ),
-    }));
-    configs.push(rerankConfig(matching), expandRerankConfig(matching));
+    const configs: EvalConfig[] = [
+      ...MODES.map((mode) => retrievalConfig(matching, mode)),
+      rerankConfig(matching),
+      expandRerankConfig(matching),
+    ];
     const scores = await runEval(configs, profiles, qrels, now);
     console.log(args.markdown ? renderMarkdown(scores) : renderTable(scores));
     if (args.updateBaseline) {
