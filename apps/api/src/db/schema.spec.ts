@@ -1,16 +1,15 @@
 import { eq } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Pool } from 'pg';
-import { config } from '../config.js';
+import { openTestDb } from '../../test/test-db.js';
+import type { Db } from './db.module.js';
 import * as schema from './schema.js';
 
 describe('processes schema', () => {
-  const pool = new Pool({ connectionString: config.testDatabaseUrl });
-  const db = drizzle(pool, { schema });
+  let db: Db;
 
-  beforeAll(() => migrate(db, { migrationsFolder: 'drizzle' }));
-  afterAll(() => pool.end());
+  beforeAll(async () => {
+    db = await openTestDb();
+  });
+  afterAll(() => db.$client.end());
 
   it('migrates and round-trips a process row', async () => {
     await db.delete(schema.processes);
