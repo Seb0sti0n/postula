@@ -13,7 +13,7 @@ import { LlmCacheMissError } from '../llm/file-cached-llm.js';
 import { LLM, type Llm } from '../llm/llm.js';
 import { expandTerms } from './expand.js';
 import { fuse } from './fusion.js';
-import { LlmQuota } from './llm-quota.js';
+import { LlmQuota, quotaKey } from './llm-quota.js';
 import { MatchCache, matchCacheKey, type CachedMatch } from './match-cache.js';
 import { toView, type DegradedCause, type MatchEvent } from './match-events.js';
 import type { CompanyProfile } from './profile.js';
@@ -134,8 +134,9 @@ export class MatchingService {
     const cache = expand ? undefined : this.cache;
     const cached = this.llm ? await cache?.get(key) : null;
     let cause: DegradedCause | null = this.llm ? null : 'no-llm';
-    if (!cached && this.llm && options.clientKey && this.quota) {
-      if (!this.quota.tryTake(options.clientKey, now)) cause = 'rate-limit';
+    if (!cached && this.llm && this.quota) {
+      if (!this.quota.tryTake(quotaKey(options.clientKey), now))
+        cause = 'rate-limit';
     }
     let extraTerms: string[] = [];
     if (expand) state.expanded = false;
