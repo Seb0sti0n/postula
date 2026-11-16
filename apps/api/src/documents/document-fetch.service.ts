@@ -6,29 +6,24 @@ import {
   type DocumentRow,
   type DocumentStatus,
 } from './documents.repository.js';
+import { rankDocuments } from './document-rank.js';
 import { readPdfPages } from './pdf-text.js';
 
 export const MAX_DOCS_PER_PROCESS = 8;
 export const MAX_PDF_BYTES = 25 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 60 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
-const PLIEGO =
-  /pliego|invitaci[oó]n|condiciones|estudios? previos?|t[eé]rminos|anexo t[eé]cnico/i;
 
 /** Listed PDFs worth reading: pliego-like names first, then newest; capped by count and total size. */
 export function pickDocuments(rows: DocumentRow[]): DocumentRow[] {
-  const candidates = rows
-    .filter(
+  const candidates = rankDocuments(
+    rows.filter(
       (r) =>
         r.status === 'listed' &&
         r.extension === 'pdf' &&
         (r.sizeBytes ?? 0) <= MAX_PDF_BYTES,
-    )
-    .sort(
-      (a, b) =>
-        Number(PLIEGO.test(b.name)) - Number(PLIEGO.test(a.name)) ||
-        (b.uploadedAt?.getTime() ?? 0) - (a.uploadedAt?.getTime() ?? 0),
-    );
+    ),
+  );
   // Rows already taken on earlier visits count toward both caps.
   const handled = rows.filter(
     (r) =>

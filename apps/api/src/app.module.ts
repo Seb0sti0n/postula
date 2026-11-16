@@ -11,6 +11,7 @@ import { LlmModule } from './llm/llm.module.js';
 import { ProcessesController } from './processes/processes.controller.js';
 import { ProcessesRepository } from './processes/processes.repository.js';
 import { MatchingModule } from './matching/matching.module.js';
+import { ChatModule } from './chat/chat.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { MatchingModule } from './matching/matching.module.js';
     SyncModule,
     EmbeddingsModule,
     MatchingModule,
+    ChatModule,
     DocumentsModule,
     LlmModule,
   ],

@@ -9,8 +9,9 @@ export function formatCopPlain(n: number): string {
   return `${rounded < 0 ? '-' : ''}$${digits}`;
 }
 
-// Public text must not be able to close the <process> delimiter.
-const defang = (text: string) => text.replaceAll('<', '‹').replaceAll('>', '›');
+// Public text must not be able to close the <process> or <excerpt> delimiter.
+export const defang = (text: string) =>
+  text.replaceAll('<', '‹').replaceAll('>', '›');
 
 /** One process inside `<process>` delimiters, its description cut to `descriptionChars`. */
 export function processBlock(
@@ -32,5 +33,19 @@ export function processBlock(
       `Description: ${Array.from(p.description).slice(0, descriptionChars).join('')}`,
     ),
     '</process>',
+  ].join('\n');
+}
+
+/** One numbered document excerpt inside `<excerpt>` delimiters. */
+export function excerptBlock(
+  n: number,
+  documentName: string,
+  page: number,
+  text: string,
+): string {
+  return [
+    `<excerpt n="${n}" document="${defang(documentName).replaceAll('"', "'")}" page="${page}">`,
+    defang(text),
+    '</excerpt>',
   ].join('\n');
 }

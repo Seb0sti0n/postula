@@ -1,4 +1,4 @@
-import { documentListings, documents } from '../db/schema.js';
+import { documentChunks, documentListings, documents } from '../db/schema.js';
 import type { Db } from '../db/db.module.js';
 import { openTestDb } from '../../test/test-db.js';
 import { DocumentsRepository } from './documents.repository.js';
@@ -79,5 +79,108 @@ describe('DocumentsRepository', () => {
     const ok = await repo.listingState('P1');
     expect(ok.listedAt).toBeInstanceOf(Date);
     expect(ok.failedAt).toBeNull();
+  });
+});
+
+describe('DocumentsRepository.searchChunks', () => {
+  let db: Db;
+  let repo: DocumentsRepository;
+  const doc = (
+    id: string,
+    over: Partial<typeof documents.$inferInsert> = {},
+  ) => ({
+    id,
+    portfolioId: 'P1',
+    name: `${id}.pdf`,
+    extension: 'pdf',
+    source: 'secop' as const,
+    url: `https://x/${id}`,
+    status: 'parsed' as const,
+    ...over,
+  });
+  const chunk = (documentId: string, ord: number, text: string) => ({
+    documentId,
+    page: ord + 1,
+    ord,
+    text,
+  });
+  beforeAll(async () => {
+    db = await openTestDb();
+    repo = new DocumentsRepository(db);
+  });
+  beforeEach(async () => {
+    await db.delete(documents);
+  });
+  afterAll(async () => {
+    await db.$client.end();
+  });
+
+  it('finds the chunk that answers a Spanish question', async () => {
+    await db.insert(documents).values(doc('a'));
+    await db
+      .insert(documentChunks)
+      .values([
+        chunk('a', 0, 'Objeto del contrato y alcance.'),
+        chunk('a', 1, 'Experiencia mínima de cinco años.'),
+      ]);
+    const hits = await repo.searchChunks(
+      'P1',
+      null,
+      '¿cuánta experiencia piden?',
+      5,
+    );
+    expect(hits[0]).toEqual({
+      documentId: 'a',
+      documentName: 'a.pdf',
+      documentUrl: 'https://x/a',
+      page: 2,
+      text: 'Experiencia mínima de cinco años.',
+    });
+  });
+
+  it("does not search another process's or another client's chunks", async () => {
+    await db
+      .insert(documents)
+      .values([
+        doc('a'),
+        doc('other', { portfolioId: 'P2' }),
+        doc('mine', { source: 'upload', clientId: 'me', url: null }),
+        doc('theirs', { source: 'upload', clientId: 'you', url: null }),
+      ]);
+    await db
+      .insert(documentChunks)
+      .values(
+        ['a', 'other', 'mine', 'theirs'].map((id) =>
+          chunk(id, 0, 'Experiencia mínima de cinco años.'),
+        ),
+      );
+    const ids = async (client: string | null) =>
+      (await repo.searchChunks('P1', client, 'experiencia', 10))
+        .map((h) => h.documentId)
+        .sort();
+    expect(await ids('me')).toEqual(['a', 'mine']);
+    expect(await ids(null)).toEqual(['a']);
+  });
+
+  it('falls back to the first chunks of the pliego when nothing matches', async () => {
+    await db
+      .insert(documents)
+      .values([
+        doc('anexo', { name: 'Anexo 3.pdf' }),
+        doc('pliego', { name: 'Pliego de condiciones.pdf' }),
+        doc('listed', { name: 'Pliego definitivo.pdf', status: 'listed' }),
+      ]);
+    await db
+      .insert(documentChunks)
+      .values([
+        chunk('anexo', 0, 'Otra cosa.'),
+        chunk('pliego', 1, 'Segundo.'),
+        chunk('pliego', 0, 'Primero.'),
+      ]);
+    const hits = await repo.searchChunks('P1', null, 'zorgblat', 5);
+    expect(hits.map((h) => [h.documentId, h.text])).toEqual([
+      ['pliego', 'Primero.'],
+      ['pliego', 'Segundo.'],
+    ]);
   });
 });

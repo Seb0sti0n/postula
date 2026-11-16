@@ -7,11 +7,20 @@ import {
   documents,
   type DocumentStatus,
 } from '../db/schema.js';
+import { rankDocuments } from './document-rank.js';
 import type { Chunk } from './chunks.js';
 import type { DocumentRef } from './secop-documents.client.js';
 
 export type DocumentRow = typeof documents.$inferSelect;
 export type { DocumentStatus };
+
+export type ChunkHit = {
+  documentId: string;
+  documentName: string;
+  documentUrl: string | null;
+  page: number;
+  text: string;
+};
 
 @Injectable()
 export class DocumentsRepository {
@@ -162,5 +171,57 @@ export class DocumentsRepository {
           .values(chunks.slice(i, i + 500).map((c) => ({ documentId, ...c })));
       }
     });
+  }
+
+  /**
+   * The `limit` chunks of this process's SECOP documents (plus this client's uploads) that best match
+   * the question, any of its words counting. With no match, the first chunks of the top-ranked parsed document.
+   */
+  async searchChunks(
+    portfolioId: string,
+    clientId: string | null,
+    question: string,
+    limit: number,
+  ): Promise<ChunkHit[]> {
+    const visible = and(
+      eq(documents.portfolioId, portfolioId),
+      clientId === null
+        ? eq(documents.source, 'secop')
+        : or(eq(documents.source, 'secop'), eq(documents.clientId, clientId)),
+    );
+    const columns = {
+      documentId: documents.id,
+      documentName: documents.name,
+      documentUrl: documents.url,
+      page: documentChunks.page,
+      text: documentChunks.text,
+    };
+    // websearch_to_tsquery ANDs the words; OR them so one stopword-like term cannot hide the answer.
+    const query = sql`replace(websearch_to_tsquery('spanish', ${question})::text, '&', '|')::tsquery`;
+    const hits = await this.db
+      .select(columns)
+      .from(documentChunks)
+      .innerJoin(documents, eq(documents.id, documentChunks.documentId))
+      .where(and(visible, sql`${documentChunks.search} @@ ${query}`))
+      .orderBy(
+        sql`ts_rank_cd(${documentChunks.search}, ${query}) desc`,
+        documents.id,
+        documentChunks.ord,
+      )
+      .limit(limit);
+    if (hits.length > 0) return hits;
+    const [first] = rankDocuments(
+      (await this.listForProcess(portfolioId, clientId)).filter(
+        (d) => d.status === 'parsed',
+      ),
+    );
+    if (!first) return [];
+    return this.db
+      .select(columns)
+      .from(documentChunks)
+      .innerJoin(documents, eq(documents.id, documentChunks.documentId))
+      .where(eq(documents.id, first.id))
+      .orderBy(documentChunks.ord)
+      .limit(limit);
   }
 }
