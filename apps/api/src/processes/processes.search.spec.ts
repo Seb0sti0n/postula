@@ -174,5 +174,12 @@ describe('ProcessesRepository search', () => {
       expect(rows.map((r) => r.id)).toEqual(['c', 'a']);
       expect(await repo.findByIds([])).toEqual([]);
     });
+
+    it('returns each id once even when the input repeats it', async () => {
+      await seed('a', 'a');
+      await seed('b', 'b');
+      const rows = await repo.findByIds(['b', 'a', 'b', 'a']);
+      expect(rows.map((r) => r.id)).toEqual(['b', 'a']);
+    });
   });
 });

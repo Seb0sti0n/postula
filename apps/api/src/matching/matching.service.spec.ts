@@ -49,6 +49,7 @@ describe('MatchingService', () => {
     repo = new ProcessesRepository(db);
   });
   afterAll(() => db.$client.end());
+  afterEach(() => vi.restoreAllMocks());
   beforeEach(async () => {
     await db.delete(processes);
     embed = vi.fn(async () => [unit(0)]);
@@ -185,7 +186,6 @@ describe('MatchingService', () => {
       expect(out.matches.map((m) => m.process.id)).toEqual(ids(retrieved));
       expect(out.matches.every((m) => m.reason === null)).toBe(true);
       expect(error).toHaveBeenCalled();
-      error.mockRestore();
     });
 
     it('is degraded when no LLM is configured', async () => {
@@ -228,7 +228,29 @@ describe('MatchingService', () => {
           extraTerms: ['plataforma web'],
         });
         expect(out.expanded).toBe(true);
-        spy.mockRestore();
+      });
+
+      it('without an LLM, expansion is reported as failed and nothing is called', async () => {
+        const out = await withLlm(null).match(profile, {
+          now: NOW,
+          expand: true,
+        });
+        expect(out).toMatchObject({ expanded: false, degraded: true });
+      });
+
+      it('an empty description needs no expansion call and counts as expanded', async () => {
+        const llm = termsLlm(() => ({ terms: ['x'] }));
+        const generate = vi.spyOn(llm, 'generateObject');
+        const out = await withLlm(llm).match(
+          { ...profile, description: '  ' },
+          { now: NOW, expand: true },
+        );
+        expect(out.expanded).toBe(true);
+        expect(
+          generate.mock.calls.map(
+            ([r]) => (r as { schemaName: string }).schemaName,
+          ),
+        ).toEqual(['RerankedMatches']);
       });
 
       it('does not expand unless asked', async () => {
@@ -251,7 +273,6 @@ describe('MatchingService', () => {
         expect(out.expanded).toBe(false);
         expect(out.degraded).toBe(false);
         expect(error).toHaveBeenCalled();
-        error.mockRestore();
       });
 
       it('rethrows a cache miss from expansion', async () => {

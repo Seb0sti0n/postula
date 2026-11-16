@@ -10,7 +10,8 @@ export function keywordTerms(
   // shortcut: crude word rule (any word over 3 letters); the eval measures it.
   const words = profile.description
     .split(/[^\p{L}]+/u)
-    .filter((w) => Array.from(w).length > 3);
+    .filter((w) => Array.from(w).length > 3)
+    .map((w) => w.toLowerCase());
   const withPlain = (list: string[]) => [...list, ...list.map(normalizeText)];
   return [
     ...new Set([

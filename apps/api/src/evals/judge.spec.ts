@@ -124,6 +124,29 @@ describe('judgePool', () => {
     expect(duplicate.requests).toHaveLength(2);
   });
 
+  it('retries a batch with an empty rationale', async () => {
+    const requests: unknown[] = [];
+    const llm: Llm = {
+      generateObject: vi.fn(async (request: LlmRequest<unknown>) => {
+        requests.push(request);
+        const rationale = requests.length === 1 ? '' : 'Sí.';
+        return {
+          object: {
+            judgments: idsIn(request.prompt).map((id) => ({
+              id,
+              relevant: true,
+              rationale,
+            })),
+          },
+          usage: { inputTokens: 1, outputTokens: 1 },
+        } as never;
+      }),
+    };
+    const out = await judgePool(llm, 'm', profile, procs(2), {});
+    expect(requests).toHaveLength(2);
+    expect(out.p00.rationale).toBe('Sí.');
+  });
+
   it('says which recorded answers to delete when a batch fails twice', async () => {
     const duplicate = fakeLlm((ids) => [...ids, ids[0]]);
     const error: Error = await judgePool(

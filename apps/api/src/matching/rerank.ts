@@ -18,6 +18,9 @@ const answerSchema = z.object({
   matches: z.array(z.object({ id: z.string(), reason: z.string() })),
 });
 
+// Public text must not be able to close the <process> delimiter.
+const defang = (text: string) => text.replaceAll('<', '‹').replaceAll('>', '›');
+
 function candidateText(p: ProcessRecord): string {
   const price =
     p.basePriceCop === null
@@ -25,12 +28,14 @@ function candidateText(p: ProcessRecord): string {
       : `$${p.basePriceCop.toLocaleString('es-CO')} COP`;
   return [
     '<process>',
-    `id: ${p.id}`,
-    `Entity: ${p.entity}`,
-    `Reference: ${p.reference ?? '-'}`,
-    `Contracting method: ${p.modality}`,
+    defang(`id: ${p.id}`),
+    defang(`Entity: ${p.entity}`),
+    defang(`Reference: ${p.reference ?? '-'}`),
+    defang(`Contracting method: ${p.modality}`),
     `Base price: ${price}`,
-    `Description: ${Array.from(p.description).slice(0, DESCRIPTION_CHARS).join('')}`,
+    defang(
+      `Description: ${Array.from(p.description).slice(0, DESCRIPTION_CHARS).join('')}`,
+    ),
     '</process>',
   ].join('\n');
 }

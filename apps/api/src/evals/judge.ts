@@ -32,7 +32,11 @@ Answer every process listed, each id exactly once. For each, give a one-sentence
 
 const answerSchema = z.object({
   judgments: z.array(
-    z.object({ id: z.string(), relevant: z.boolean(), rationale: z.string() }),
+    z.object({
+      id: z.string(),
+      relevant: z.boolean(),
+      rationale: z.string().min(1),
+    }),
   ),
 });
 
@@ -130,6 +134,7 @@ export async function judgePool(
       const { object } = await llm.generateObject(call);
       const answered = object.judgments.map((j) => j.id);
       const valid =
+        answerSchema.safeParse(object).success &&
         answered.length === ids.length &&
         new Set(answered).size === ids.length &&
         ids.every((id) => answered.includes(id));

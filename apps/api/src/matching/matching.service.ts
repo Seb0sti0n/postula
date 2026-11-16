@@ -21,7 +21,7 @@ export type Match = { process: ProcessRecord; reason: string | null };
 export type MatchResult = {
   matches: Match[];
   degraded: boolean;
-  /** Whether the search terms were expanded: null when not requested, false when it failed or there is no LLM. */
+  /** Whether the search terms were expanded: null when not requested, false when it failed or there is no LLM; true when expansion ran or needed no call (empty description). */
   expanded: boolean | null;
 };
 

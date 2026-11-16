@@ -1,18 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   and,
+  asc,
   cosineDistance,
+  desc,
   eq,
+  gt,
+  gte,
   inArray,
+  isNotNull,
+  isNull,
   lt,
   lte,
-  gt,
   or,
-  isNull,
-  isNotNull,
-  gte,
-  desc,
-  asc,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -183,6 +183,6 @@ export class ProcessesRepository {
       .from(processes)
       .where(inArray(processes.id, ids));
     const byId = new Map(rows.map((row) => [row.id, row]));
-    return ids.flatMap((id) => byId.get(id) ?? []);
+    return [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
   }
 }

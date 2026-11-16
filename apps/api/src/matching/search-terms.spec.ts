@@ -38,6 +38,13 @@ describe('keywordTerms', () => {
     expect(new Set(terms).size).toBe(terms.length);
   });
 
+  it('lowercases free-text words before deduplicating', () => {
+    const terms = keywordTerms(
+      profile({ categoryIds: [], description: 'Venta venta VENTA' }),
+    );
+    expect(terms).toEqual(['venta']);
+  });
+
   it('puts extra terms last', () => {
     expect(keywordTerms(profile(), ['zzz extra']).at(-1)).toBe('zzz extra');
   });
