@@ -29,36 +29,35 @@ export function MatchList({
   const { status, shown, degraded } = state;
   return (
     <section className="min-w-0 space-y-4">
-      <p
-        aria-live="polite"
-        className="text-sm text-gray-600 dark:text-gray-400"
-      >
-        {STATUS[status]}
-      </p>
-      {degraded && (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-          {NOTICES[degraded]}
+      <div aria-live="polite" className="space-y-4">
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          {STATUS[status]}
         </p>
-      )}
-      {status === 'error' && (
-        <div className="space-y-3">
-          <p>No pudimos buscar en este momento.</p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white"
-          >
-            Intentar de nuevo
-          </button>
-        </div>
-      )}
-      {status === 'done' && shown.length === 0 && (
-        <p>
-          No encontramos procesos abiertos para este perfil. Prueba con más
-          departamentos o un rango de contrato más amplio.
-        </p>
-      )}
-      <div className="space-y-3">
+        {degraded && (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+            {NOTICES[degraded]}
+          </p>
+        )}
+        {status === 'error' && (
+          <div className="space-y-3">
+            <p>No pudimos buscar en este momento.</p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white"
+            >
+              Intentar de nuevo
+            </button>
+          </div>
+        )}
+        {status === 'done' && shown.length === 0 && (
+          <p>
+            No encontramos procesos abiertos para este perfil. Prueba con más
+            departamentos o un rango de contrato más amplio.
+          </p>
+        )}
+      </div>
+      <ol className="space-y-3">
         {shown.map(({ process, reason }) => (
           <ProcessCard
             key={process.id}
@@ -67,7 +66,7 @@ export function MatchList({
             now={now}
           />
         ))}
-      </div>
+      </ol>
     </section>
   );
 }

@@ -11,8 +11,8 @@ import { loadProfile, saveProfile } from '@/lib/profile-storage';
 
 type Options = { categories: CategoryOption[]; departments: string[] };
 
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
+async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
+  const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(String(res.status));
   return (await res.json()) as T;
 }
@@ -24,6 +24,7 @@ export default function Home() {
   const [editing, setEditing] = useState(true);
   const [state, setState] = useState(initialMatchState);
   const abortRef = useRef<AbortController | null>(null);
+  const optionsAbortRef = useRef<AbortController | null>(null);
 
   const search = useCallback(async (p: CompanyProfile) => {
     abortRef.current?.abort();
@@ -54,12 +55,16 @@ export default function Home() {
   }, []);
 
   const loadOptions = useCallback(() => {
+    optionsAbortRef.current?.abort();
+    const ctrl = new AbortController();
+    optionsAbortRef.current = ctrl;
     setOptionsFailed(false);
     Promise.all([
-      getJson<CategoryOption[]>('/api/categories'),
-      getJson<string[]>('/api/departments'),
+      getJson<CategoryOption[]>('/api/categories', ctrl.signal),
+      getJson<string[]>('/api/departments', ctrl.signal),
     ]).then(
       ([categories, departments]) => {
+        if (ctrl.signal.aborted) return; // unmounted or superseded: start nothing
         setOptions({ categories, departments });
         // Only here, in an effect-driven callback, so server and first client render match.
         const saved = loadProfile(
@@ -72,13 +77,18 @@ export default function Home() {
           void search(saved as CompanyProfile);
         }
       },
-      () => setOptionsFailed(true),
+      () => {
+        if (!ctrl.signal.aborted) setOptionsFailed(true);
+      },
     );
   }, [search]);
 
   useEffect(() => {
     loadOptions();
-    return () => abortRef.current?.abort();
+    return () => {
+      optionsAbortRef.current?.abort();
+      abortRef.current?.abort();
+    };
   }, [loadOptions]);
 
   const submit = (p: CompanyProfile) => {

@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import Home from './page';
+
+const CATS = [{ id: 'c1', name: 'Aseo', description: 'Insumos de aseo' }];
+const proc = (id: string) => ({
+  id,
+  entity: `Entidad ${id}`,
+  reference: `REF-${id}`,
+  description: 'x',
+  department: 'Meta',
+  city: null,
+  modality: null,
+  basePriceCop: null,
+  offerDeadline: '2026-11-20T22:00:00Z',
+  secopUrl: null,
+});
+const PROFILE = {
+  categoryIds: ['c1'],
+  description: '',
+  departments: ['Meta'],
+  minCop: null,
+  maxCop: null,
+};
+
+const json = (b: unknown) => Response.json(b);
+const ndjson = (...events: unknown[]) =>
+  new Response(events.map((e) => JSON.stringify(e) + '\n').join(''));
+
+type Post = { signal: AbortSignal };
+let posts: Post[];
+let onPost: (init: RequestInit) => Response | Promise<Response>;
+
+beforeEach(() => {
+  posts = [];
+  localStorage.clear();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string, init?: RequestInit) => {
+      if (url === '/api/categories') return Promise.resolve(json(CATS));
+      if (url === '/api/departments') return Promise.resolve(json(['Meta']));
+      posts.push({ signal: init!.signal! });
+      return Promise.resolve(onPost(init!));
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const store = () =>
+  localStorage.setItem('postula.profile.v1', JSON.stringify(PROFILE));
+
+describe('Home', () => {
+  it('auto-searches a stored profile once the options load', async () => {
+    store();
+    onPost = () =>
+      ndjson(
+        { type: 'candidates', processes: [proc('a')] },
+        { type: 'match', id: 'a', reason: 'r' },
+        { type: 'done', degraded: false },
+      );
+    render(<Home />);
+    await screen.findByText('REF-a');
+    expect(posts).toHaveLength(1);
+  });
+
+  it('a new search aborts the previous one and its events never show', async () => {
+    store();
+    let first: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const enc = new TextEncoder();
+    const line = (e: unknown) => enc.encode(JSON.stringify(e) + '\n');
+    onPost = () => {
+      if (posts.length === 1) {
+        return new Response(
+          new ReadableStream({
+            start(c) {
+              first = c;
+              c.enqueue(
+                line({
+                  type: 'candidates',
+                  processes: [proc('old'), proc('old2')],
+                }),
+              );
+              c.enqueue(line({ type: 'match', id: 'old', reason: 'r' }));
+            },
+          }),
+        );
+      }
+      return ndjson(
+        { type: 'candidates', processes: [proc('new')] },
+        { type: 'match', id: 'new', reason: 'r' },
+        { type: 'done', degraded: false },
+      );
+    };
+    render(<Home />);
+    await screen.findByText('REF-old');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Editar perfil' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Ver procesos' }));
+    await screen.findByText('REF-new');
+    expect(posts[0]!.signal.aborted).toBe(true);
+    try {
+      first!.enqueue(line({ type: 'match', id: 'old2', reason: 'VIEJO' }));
+    } catch {
+      // The reader was cancelled, which is the point.
+    }
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText('VIEJO')).toBeNull();
+    expect(screen.queryByText('REF-old2')).toBeNull();
+    expect(screen.queryByText('REF-old')).toBeNull();
+  });
+
+  it('a stream that ends without done shows the failure fallback', async () => {
+    store();
+    onPost = () => ndjson({ type: 'candidates', processes: [proc('a')] });
+    render(<Home />);
+    await screen.findByText('REF-a');
+    await screen.findByText(/sin ordenar con IA/);
+  });
+
+  it('a stream that fails before any candidate shows the error with retry', async () => {
+    store();
+    onPost = () => new Response('', { status: 500 });
+    render(<Home />);
+    await screen.findByText('No pudimos buscar en este momento.');
+  });
+
+  it('unmounting before the options resolve makes no POST', async () => {
+    store();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const real = fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/categories') await gate;
+        return real(url, init);
+      }),
+    );
+    onPost = () => ndjson({ type: 'done', degraded: false });
+    const { unmount } = render(<Home />);
+    unmount();
+    release();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(posts).toHaveLength(0);
+  });
+
+  it('StrictMode leaves at most one search running', async () => {
+    store();
+    onPost = () => new Response(new ReadableStream());
+    const { StrictMode } = await import('react');
+    render(
+      <StrictMode>
+        <Home />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(posts.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(posts.filter((p) => !p.signal.aborted)).toHaveLength(1);
+    expect(posts).toHaveLength(1);
+  });
+});

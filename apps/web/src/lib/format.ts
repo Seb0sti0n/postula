@@ -30,7 +30,8 @@ const bogotaDay = (d: Date): number => {
 
 export function formatRelative(iso: string, now: Date): string {
   const days = bogotaDay(new Date(iso)) - bogotaDay(now);
-  if (days <= 0) return 'hoy';
+  if (days < 0) return 'cerrado';
+  if (days === 0) return 'hoy';
   if (days === 1) return 'mañana';
   return `en ${days} días`;
 }

@@ -12,10 +12,10 @@ export function ProcessCard({
 }) {
   const place = [view.city, view.department].filter(Boolean).join(', ');
   return (
-    <article className="min-w-0 space-y-2 rounded-lg border border-gray-300 p-4 dark:border-gray-700">
-      <h3 className="break-words text-lg font-semibold leading-snug">
+    <li className="min-w-0 space-y-2 rounded-lg border border-gray-300 p-4 dark:border-gray-700">
+      <h2 className="break-words text-lg font-semibold leading-snug">
         {view.reference ?? view.description.slice(0, 80)}
-      </h3>
+      </h2>
       <p className="break-words font-medium">{view.entity}</p>
       {place && (
         <p className="break-words text-sm text-gray-600 dark:text-gray-400">
@@ -47,6 +47,6 @@ export function ProcessCard({
           Ver en SECOP
         </a>
       )}
-    </article>
+    </li>
   );
 }

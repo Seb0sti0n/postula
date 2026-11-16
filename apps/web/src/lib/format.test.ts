@@ -13,11 +13,10 @@ describe('format', () => {
   });
 
   it('formats the deadline in Bogota time', () => {
-    const s = norm(formatDeadline('2026-11-20T22:00:00Z'));
-    expect(s).toContain('20');
-    expect(s).toContain('nov');
-    expect(s).toContain('2026');
-    expect(s).toMatch(/5:00 p\. ?m\./);
+    // The exact output depends on the ICU version bundled with Node.
+    expect(norm(formatDeadline('2026-11-20T22:00:00Z'))).toBe(
+      '20 de nov de 2026, 5:00 p. m.',
+    );
   });
 
   it('relative days: hoy, mañana, en 3 días', () => {
@@ -31,9 +30,14 @@ describe('format', () => {
     // 23:00 Bogota on the 16th vs 01:00 Bogota on the 17th: two hours apart, next day.
     const now = new Date('2026-11-17T04:00:00Z');
     expect(formatRelative('2026-11-17T06:00:00Z', now)).toBe('mañana');
-    // 00:30 Bogota today vs 23:30 Bogota today: same day.
+    // 00:00 Bogota today vs 23:30 Bogota today: same day.
     expect(
-      formatRelative('2026-11-17T04:30:00Z', new Date('2026-11-17T05:00:00Z')),
+      formatRelative('2026-11-18T04:30:00Z', new Date('2026-11-17T05:00:00Z')),
     ).toBe('hoy');
+  });
+
+  it('says cerrado for a deadline on an earlier day', () => {
+    const now = new Date('2026-11-16T15:00:00Z');
+    expect(formatRelative('2026-11-15T22:00:00Z', now)).toBe('cerrado');
   });
 });

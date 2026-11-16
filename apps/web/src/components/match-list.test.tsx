@@ -102,4 +102,70 @@ describe('MatchList', () => {
     );
     expect(screen.queryByRole('link')).toBeNull();
   });
+
+  it.each([
+    [
+      'no-llm',
+      'Mostramos los resultados sin ordenar con IA, así que pueden ser menos precisos por ahora.',
+    ],
+    [
+      'error',
+      'Mostramos los resultados sin ordenar con IA, así que pueden ser menos precisos por ahora.',
+    ],
+    [
+      'budget',
+      'Alcanzamos el límite de uso de IA de este mes; los resultados no están ordenados con IA y pueden ser menos precisos.',
+    ],
+    [
+      'rate-limit',
+      'Hiciste muchas búsquedas hoy; esta no se ordenó con IA y puede ser menos precisa.',
+    ],
+  ] as const)('shows the exact %s notice', (cause, copy) => {
+    render(
+      <MatchList
+        state={state({ status: 'done', degraded: cause })}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(copy)).toBeTruthy();
+  });
+
+  it('announces status, notice, error and empty text in a polite live region', () => {
+    render(
+      <MatchList
+        state={state({ status: 'done', degraded: 'budget' })}
+        onRetry={vi.fn()}
+      />,
+    );
+    const region = document.querySelector('[aria-live="polite"]')!;
+    expect(region.textContent).toContain('Alcanzamos el límite');
+    expect(region.textContent).toContain('No encontramos procesos abiertos');
+  });
+
+  it('keeps the live region mounted for status text', () => {
+    render(
+      <MatchList state={state({ status: 'ranking' })} onRetry={vi.fn()} />,
+    );
+    expect(
+      document.querySelector('[aria-live="polite"]')!.textContent,
+    ).toContain('Ordenando con IA…');
+  });
+
+  it('renders results as an ordered list with h2 titles', () => {
+    render(
+      <MatchList
+        state={state({
+          status: 'done',
+          shown: [
+            { process: view(), reason: null },
+            { process: view({ id: 'p2', reference: 'LP-002' }), reason: null },
+          ],
+        })}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('list').tagName).toBe('OL');
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(2);
+  });
 });
