@@ -1,0 +1,2 @@
+ALTER TABLE "processes" ADD COLUMN "search" "tsvector" GENERATED ALWAYS AS (to_tsvector('spanish', coalesce(reference, '') || ' ' || description)) STORED;--> statement-breakpoint
+CREATE INDEX "processes_search_idx" ON "processes" USING gin ("search");

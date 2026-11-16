@@ -1,5 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, lt, lte, sql } from 'drizzle-orm';
+import {
+  and,
+  cosineDistance,
+  eq,
+  inArray,
+  lt,
+  lte,
+  gt,
+  or,
+  isNull,
+  isNotNull,
+  gte,
+  desc,
+  asc,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { DB, type Db } from '../db/db.module.js';
 import { processes } from '../db/schema.js';
 import type { ProcessRow } from '../secop/normalize.js';
@@ -21,6 +37,42 @@ const SYNCED_COLUMNS = [
   'isOpen',
   'lastSeenAt',
 ] as const;
+
+export type SearchFilters = {
+  now: Date;
+  departments: string[];
+  minCop: number | null;
+  maxCop: number | null;
+};
+/** Higher score is better. */
+export type SearchHit = { id: string; contentKey: string; score: number };
+export type ProcessRecord = typeof processes.$inferSelect;
+
+/** Open, not yet past deadline, and inside the department and price bounds; unknown values pass. */
+function filterConditions(f: SearchFilters): SQL | undefined {
+  return and(
+    eq(processes.isOpen, true),
+    gt(processes.offerDeadline, f.now),
+    f.departments.length > 0
+      ? or(
+          isNull(processes.department),
+          inArray(processes.department, f.departments),
+        )
+      : undefined,
+    f.minCop === null
+      ? undefined
+      : or(
+          isNull(processes.basePriceCop),
+          gte(processes.basePriceCop, f.minCop),
+        ),
+    f.maxCop === null
+      ? undefined
+      : or(
+          isNull(processes.basePriceCop),
+          lte(processes.basePriceCop, f.maxCop),
+        ),
+  );
+}
 
 @Injectable()
 export class ProcessesRepository {
@@ -71,5 +123,66 @@ export class ProcessesRepository {
       )
       .returning({ id: processes.id });
     return closed.length;
+  }
+
+  /** Full-text search: a row matches if it contains any term as a phrase; more matches rank higher. */
+  async keywordSearch(
+    terms: string[],
+    filters: SearchFilters,
+    limit: number,
+  ): Promise<SearchHit[]> {
+    const queries = terms
+      .map((term) => term.trim())
+      .filter((term) => term !== '')
+      .map((term) => sql`phraseto_tsquery('spanish', ${term})`);
+    if (queries.length === 0) return [];
+    const query = sql`(${sql.join(queries, sql` || `)})`;
+    const rank = sql`ts_rank_cd(${processes.search}, ${query})`.mapWith(Number);
+    return this.db
+      .select({
+        id: processes.id,
+        contentKey: processes.contentKey,
+        score: rank,
+      })
+      .from(processes)
+      .where(
+        and(
+          sql`numnode(${query}) > 0`,
+          sql`${processes.search} @@ ${query}`,
+          filterConditions(filters),
+        ),
+      )
+      .orderBy(desc(rank), asc(processes.id))
+      .limit(limit);
+  }
+
+  /** Nearest processes by cosine similarity (score = 1 - distance); rows without an embedding are skipped. */
+  embeddingSearch(
+    vector: number[],
+    filters: SearchFilters,
+    limit: number,
+  ): Promise<SearchHit[]> {
+    const distance = cosineDistance(processes.embedding, vector);
+    return this.db
+      .select({
+        id: processes.id,
+        contentKey: processes.contentKey,
+        score: sql<number>`1 - (${distance})`.mapWith(Number),
+      })
+      .from(processes)
+      .where(and(isNotNull(processes.embedding), filterConditions(filters)))
+      .orderBy(asc(distance), asc(processes.id))
+      .limit(limit);
+  }
+
+  /** Returns the processes in the order of `ids`; unknown ids are omitted. */
+  async findByIds(ids: string[]): Promise<ProcessRecord[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(processes)
+      .where(inArray(processes.id, ids));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return ids.flatMap((id) => byId.get(id) ?? []);
   }
 }

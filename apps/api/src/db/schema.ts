@@ -1,6 +1,8 @@
+import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  customType,
   index,
   pgTable,
   text,
@@ -9,6 +11,10 @@ import {
 } from 'drizzle-orm/pg-core';
 
 export const EMBEDDING_DIMENSIONS = 1024;
+
+const tsvector = customType<{ data: string }>({
+  dataType: () => 'tsvector',
+});
 
 /** One SECOP II procurement process that is, or was, open for bids. */
 export const processes = pgTable(
@@ -40,6 +46,13 @@ export const processes = pgTable(
     embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
     /** sha1 of the text that produced `embedding`; a mismatch means it is stale. */
     embeddedHash: text('embedded_hash'),
+    /** Spanish full-text index over reference and description; Postgres keeps it in sync. */
+    search: tsvector('search').generatedAlwaysAs(
+      sql`to_tsvector('spanish', coalesce(reference, '') || ' ' || description)`,
+    ),
   },
-  (table) => [index('processes_content_key_idx').on(table.contentKey)],
+  (table) => [
+    index('processes_content_key_idx').on(table.contentKey),
+    index('processes_search_idx').using('gin', table.search),
+  ],
 );
