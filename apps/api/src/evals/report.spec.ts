@@ -18,31 +18,40 @@ const baseline = {
   frozenAt: '2026-01-01T00:00:00.000Z',
 };
 
+const FROZEN = new Date(baseline.frozenAt);
+
 describe('checkGate', () => {
+  it('fails when the baseline was recorded on another snapshot', () => {
+    expect(
+      checkGate(scores, baseline, new Date('2026-02-01T00:00:00.000Z')),
+    ).toEqual([
+      'baseline was recorded on another snapshot (2026-01-01T00:00:00.000Z); run --update-baseline',
+    ]);
+  });
   it('passes when equal', () => {
-    expect(checkGate(scores, baseline)).toEqual([]);
+    expect(checkGate(scores, baseline, FROZEN)).toEqual([]);
   });
   it('passes when exactly 0.02 below', () => {
     const s = [{ ...scores[1], precision: 0.58 }];
-    expect(checkGate(s, { ...baseline, precision: 0.6 })).toEqual([]);
+    expect(checkGate(s, { ...baseline, precision: 0.6 }, FROZEN)).toEqual([]);
   });
   it('fails when precision drops by more than 0.02', () => {
     const s = [{ ...scores[1], precision: 0.57 }];
-    expect(checkGate(s, baseline)).toHaveLength(1);
+    expect(checkGate(s, baseline, FROZEN)).toHaveLength(1);
   });
   it('fails when recall drops by more than 0.02', () => {
     const s = [{ ...scores[1], recall: 0.67 }];
-    expect(checkGate(s, baseline)).toHaveLength(1);
+    expect(checkGate(s, baseline, FROZEN)).toHaveLength(1);
   });
   it('fails when the baseline config was not run', () => {
-    expect(checkGate([scores[0]], baseline)).toHaveLength(1);
+    expect(checkGate([scores[0]], baseline, FROZEN)).toHaveLength(1);
   });
 });
 
 describe('gate with bad inputs', () => {
   it('fails when the score has no recall', () => {
     const s = [{ ...scores[1], recall: null }];
-    expect(checkGate(s, baseline)[0]).toMatch(/recall/);
+    expect(checkGate(s, baseline, FROZEN)[0]).toMatch(/recall/);
   });
   it('refuses to baseline a null recall', () => {
     expect(() =>
@@ -112,6 +121,16 @@ describe('rendering', () => {
     expect(t).toMatch(/pooled recall/i);
     expect(t).toContain('keywords');
     expect(t).toContain('0.600');
+  });
+  it('sizes the config column to the longest name', () => {
+    const long = [{ ...scores[0], name: 'hybrid+expand+rerank' }, scores[1]];
+    const lines = renderTable(long).split('\n');
+    // Every row's precision starts in the same column, after a gap.
+    const at = lines[0].indexOf('precision@');
+    expect(at).toBeGreaterThan('hybrid+expand+rerank'.length);
+    expect(lines[1].slice(0, at).trimEnd()).toBe('hybrid+expand+rerank');
+    expect(lines[1].slice(at, at + 5)).toBe('0.500');
+    expect(lines[2].slice(at, at + 5)).toBe('0.600');
   });
   it('markdown says pooled recall', () => {
     const m = renderMarkdown(scores);

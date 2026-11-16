@@ -27,8 +27,17 @@ export function parseBaseline(text: string, file: string): Baseline {
   return parsed.data;
 }
 
-/** Failure messages; empty when the baseline config has not got worse. */
-export function checkGate(scores: ConfigScore[], baseline: Baseline): string[] {
+/** Failure messages; empty when the baseline config has not got worse on the snapshot `frozenAt`. */
+export function checkGate(
+  scores: ConfigScore[],
+  baseline: Baseline,
+  frozenAt: Date,
+): string[] {
+  if (new Date(baseline.frozenAt).getTime() !== frozenAt.getTime()) {
+    return [
+      `baseline was recorded on another snapshot (${baseline.frozenAt}); run --update-baseline`,
+    ];
+  }
   const score = scores.find((s) => s.name === baseline.config);
   if (!score) return [`baseline config "${baseline.config}" was not run`];
   if (score.recall === null) {
@@ -85,12 +94,14 @@ const recallText = (s: ConfigScore) =>
   s.recall === null ? '—' : s.recall.toFixed(3);
 
 export function renderTable(scores: ConfigScore[]): string {
+  const width =
+    Math.max('config'.length, ...scores.map((s) => s.name.length)) + 2;
   const rows = scores.map(
     (s) =>
-      `${s.name.padEnd(12)}${s.precision.toFixed(3).padEnd(14)}${recallText(s).padEnd(16)}${s.unjudged}`,
+      `${s.name.padEnd(width)}${s.precision.toFixed(3).padEnd(14)}${recallText(s).padEnd(16)}${s.unjudged}`,
   );
   return [
-    `${'config'.padEnd(12)}${`precision@${K}`.padEnd(14)}${`pooled recall@${K}`.padEnd(16)}unjudged`,
+    `${'config'.padEnd(width)}${`precision@${K}`.padEnd(14)}${`pooled recall@${K}`.padEnd(16)}unjudged`,
     ...rows,
     RECALL_NOTE,
   ].join('\n');

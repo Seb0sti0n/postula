@@ -272,7 +272,7 @@ async function run(): Promise<void> {
       readFileSync(BASELINE_FILE, 'utf8'),
       BASELINE_FILE,
     );
-    const failures = checkGate(scores, baseline);
+    const failures = checkGate(scores, baseline, now);
     for (const f of failures) console.error(`REGRESSION: ${f}`);
     if (failures.length > 0) process.exitCode = 1;
   });
