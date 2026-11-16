@@ -1,0 +1,276 @@
+[
+  {
+    "id": "codice-labs",
+    "name": "Códice Labs SAS",
+    "categoryIds": ["desarrollo-software"],
+    "description": "Somos un equipo de seis desarrolladores en Medellín. Hacemos software a la medida, páginas web, aplicaciones móviles y sistemas de información, y les damos soporte y mantenimiento. No vendemos licencias de Microsoft ni de ningún otro fabricante: solo desarrollamos lo nuestro.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "distrimedica-caribe",
+    "name": "Distrimédica del Caribe",
+    "categoryIds": ["distribucion-medicamentos"],
+    "description": "Distribuimos medicamentos genéricos y de marca a hospitales, ESE y clínicas de la costa. Tenemos bodega con cadena de frío y químico farmacéutico. No somos IPS ni prestamos servicios de salud, solo vendemos el medicamento.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "ferreteria-la-roca",
+    "name": "Depósito y Ferretería La Roca",
+    "categoryIds": ["materiales-construccion"],
+    "description": "Vendemos cemento, varilla, bloque, arena, tubería PVC y herramienta. Llevamos el material hasta la obra en nuestro camión, pero no construimos ni hacemos reparaciones, solo vendemos.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "interventorias-del-centro",
+    "name": "Interventorías del Centro SAS",
+    "categoryIds": ["interventoria"],
+    "description": "Hacemos interventoría técnica, administrativa y financiera a contratos de obra pública, sobre todo vías, acueductos y colegios. Contamos con ingenieros civiles y residentes con experiencia en SECOP. No ejecutamos obra.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "constructora-horizonte",
+    "name": "Constructora Horizonte",
+    "categoryIds": ["construccion-edificaciones", "mantenimiento-locativo"],
+    "description": "Construimos y ampliamos colegios, puestos de salud y sedes administrativas, y hacemos reforzamiento estructural. Tambien hacemos mantenimientos: pintura, cubiertas, baños y redes eléctricas internas.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "obras-civiles-huila",
+    "name": "Obras Civiles del Huila",
+    "categoryIds": ["obras-viales-redes", "vehiculos-maquinaria"],
+    "description": "Pavimentación, placa huella, alcantarillado y redes de acueducto en municipios. Tenemos retroexcavadora, motoniveladora y volquetas propias que también alquilamos por horas.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "geotopo-consultores",
+    "name": "Geotopo Consultores",
+    "categoryIds": ["estudios-disenos-ingenieria", "gestion-ambiental"],
+    "description": "Consultoría en topografía, estudios de suelos, diseños hidráulicos y estructurales y formulación de proyectos para regalías. Hacemos también los estudios y planes de manejo ambiental que piden esos proyectos.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "transportes-valle",
+    "name": "Transportes Unidos del Valle",
+    "categoryIds": ["transporte-pasajeros"],
+    "description": "Transporte especial con buses, busetas y camionetas con conductor: transporte escolar, de funcionarios y de comunidades.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "taller-el-piston",
+    "name": "Taller Automotriz El Pistón",
+    "categoryIds": ["mantenimiento-vehiculos", "combustibles-lubricantes"],
+    "description": "taller de mecanica para camionetas, motos y volquetas, ponemos repuestos y llantas. al lado tenemos la bomba de gasolina y acpm y le tanqueamos el parque automotor a varias alcaldias",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "viajes-andinos",
+    "name": "Viajes Andinos",
+    "categoryIds": ["tiquetes-alojamiento"],
+    "description": "Agencia de viajes. Tiquetes aéreos nacionales e internacionales y hoteles para funcionarios.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "sazon-de-mi-tierra",
+    "name": "Sazón de mi Tierra",
+    "categoryIds": ["alimentacion-preparada"],
+    "description": "Hacemos almuerzos, refrigerios y comida pa eventos, y hemos operado alimentación escolar en dos municipios. Cocina propia, manipuladoras con curso.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "fundacion-semillas",
+    "name": "Fundación Semillas de Paz",
+    "categoryIds": ["programas-sociales", "viveres-mercados"],
+    "description": "Operamos programas de primera infancia y de adulto mayor con nuestras profesionales: psicólogas, trabajadoras sociales y nutricionistas. También armamos y entregamos mercados y kits alimentarios para víctimas y familias vulnerables.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "abastos-del-sur",
+    "name": "Comercializadora Abastos del Sur",
+    "categoryIds": ["viveres-mercados", "insumos-aseo-cafeteria"],
+    "description": "Mayoristas de abarrotes, granos, carnes frías y aseo. Le vendemos café, azúcar, aromáticas, desechables y productos de limpieza a entidades.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "servitemporales",
+    "name": "Servitemporales Integrales SAS",
+    "categoryIds": ["suministro-personal", "aseo-cafeteria"],
+    "description": "Somos empresa de servicios temporales autorizada por el Ministerio del Trabajo: suministramos trabajadores en misión. Además prestamos el servicio de aseo y cafetería con nuestras operarias, incluidos los insumos.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "proteccion-seguros",
+    "name": "Protección Total Corredores de Seguros",
+    "categoryIds": ["seguros"],
+    "description": "Corredores de seguros. Manejamos el programa de seguros de entidades públicas: todo riesgo daño material, SOAT y autos, responsabilidad civil de servidores públicos, vida grupo.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "gestion-publica-consultores",
+    "name": "Gestión Pública Consultores",
+    "categoryIds": ["consultoria-gestion", "capacitacion-formacion"],
+    "description": "Asesoramos alcaldías y entidades en MIPG, planes de desarrollo, gestión de calidad y rediseño institucional. Dictamos diplomados y talleres para funcionarios.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "correspondencia-archivo",
+    "name": "Correspondencia y Archivo SAS",
+    "categoryIds": ["gestion-documental", "transporte-carga-mensajeria"],
+    "description": "Organizamos archivos de gestión y central, hacemos tablas de retención documental y digitalizamos. Tenemos mensajeros motorizados para correspondencia y correo certificado, y hacemos trasteos de archivo.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "rincon-asesores",
+    "name": "Rincón & Asociados Asesores",
+    "categoryIds": ["asesoria-juridica-contable"],
+    "description": "Firma de abogados y contadores. Revisoría fiscal, asesoría jurídica en contratación estatal y defensa judicial.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "tecnosoluciones",
+    "name": "TecnoSoluciones Integrales",
+    "categoryIds": [
+      "licencias-software",
+      "equipos-computo",
+      "redes-telecomunicaciones"
+    ],
+    "description": "vendemos de todo en tecnologia",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "ips-salud-vital",
+    "name": "IPS Salud Vital",
+    "categoryIds": ["servicios-salud"],
+    "description": "IPS habilitada en Boyacá. Exámenes médicos ocupacionales, laboratorio clínico, brigadas de salud y acciones del plan de intervenciones colectivas.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "medisuministros",
+    "name": "Medisuministros",
+    "categoryIds": ["dispositivos-medicos", "equipos-laboratorio"],
+    "description": "Insumos hospitalarios, material de curación y odontológico, y equipos biomédicos. Para colegios y universidades traemos microscopios, equipos y reactivos de laboratorio. No vendemos medicamentos.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "dotaciones-industriales",
+    "name": "Dotaciones Industriales y Deportivas",
+    "categoryIds": ["dotacion-epp", "implementos-deportivos"],
+    "description": "Fabricamos dotación de ley: overoles, camisas, botas, y vendemos elementos de protección personal y extintores. También vendemos balones, uniformes deportivos, trofeos y medallas.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "seguridad-atlas",
+    "name": "Seguridad Atlas Ltda",
+    "categoryIds": ["vigilancia-seguridad"],
+    "description": "Vigilancia privada con guardas armados y sin armas, supervisión motorizada y monitoreo de cámaras. Licencia de la Superintendencia de Vigilancia vigente.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "papeleria-el-estudiante",
+    "name": "Papelería El Estudiante",
+    "categoryIds": ["papeleria-oficina", "material-didactico"],
+    "description": "Papelería y útiles escolares y de oficina, al por mayor y al detal. Tenemos material didáctico, juegos de mesa y libros infantiles para jardines y hogares de bienestar.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "brujula-comunicaciones",
+    "name": "Brújula Comunicaciones",
+    "categoryIds": ["publicidad-comunicaciones", "impresos-senalizacion"],
+    "description": "Agencia de comunicaciones: campañas, piezas gráficas, videos y manejo de redes sociales. Tenemos un taller de impresión donde hacemos pendones, cartillas, vallas y señalización.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "eventos-pacifico",
+    "name": "Eventos y Logística del Pacífico",
+    "categoryIds": ["logistica-eventos"],
+    "description": "Operamos eventos de principio a fin: tarima, sonido, carpas, sillas, refrigerios y transporte de los asistentes. Hemos hecho festivales, rendiciones de cuentas y ferias.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "ecorecoleccion",
+    "name": "EcoRecolección SAS",
+    "categoryIds": ["gestion-residuos", "control-plagas"],
+    "description": "Recogemos residuos hospitalarios y peligrosos con vehículo propio y los llevamos a incineración. Tambien fumigamos y hacemos desratización en sedes y colegios.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "verde-vivo",
+    "name": "Verde Vivo",
+    "categoryIds": ["jardineria-paisajismo", "insumos-agropecuarios"],
+    "description": "Somos una empresa familiar de Pereira. Mantenemos parques y zonas verdes, podamos árboles y vendemos semillas, abonos y herramientas para huertas y proyectos productivos.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "muebles-y-dotaciones",
+    "name": "Muebles y Dotaciones Rivera",
+    "categoryIds": ["mobiliario", "electrodomesticos-audiovisuales"],
+    "description": "Fabricamos pupitres, mesas, sillas y muebles de oficina en nuestro taller. Dotamos colegios y hogares infantiles completos, incluyendo estufas industriales, neveras, televisores y video beams.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  },
+  {
+    "id": "frio-y-energia",
+    "name": "Frío y Energía Técnica",
+    "categoryIds": ["mantenimiento-equipos", "material-electrico"],
+    "description": "Mantenimiento de aires acondicionados, plantas eléctricas y cuartos fríos. Vendemos e instalamos luminarias LED y paneles solares.",
+    "departments": [],
+    "minCop": null,
+    "maxCop": null
+  }
+]

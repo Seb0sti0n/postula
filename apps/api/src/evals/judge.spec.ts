@@ -1,0 +1,176 @@
+import type { Llm, LlmRequest } from '../llm/llm.js';
+import type { MatchingService } from '../matching/matching.service.js';
+import type { ProcessRecord } from '../processes/processes.repository.js';
+import {
+  JUDGE_CRITERION,
+  JUDGE_SYSTEM,
+  estimateInputTokens,
+  judgeBatches,
+  judgePool,
+  poolFor,
+  qrelsJson,
+  type EvalProfile,
+  type Qrels,
+} from './judge.js';
+
+const NOW = new Date('2026-11-15T12:00:00Z');
+const profile: EvalProfile = {
+  id: 'soft',
+  name: 'Códice Labs',
+  categoryIds: ['desarrollo-software'],
+  description: 'Hacemos software a la medida.',
+  departments: [],
+  minCop: null,
+  maxCop: null,
+};
+const proc = (id: string): ProcessRecord =>
+  ({
+    id,
+    entity: `ENTIDAD ${id}`,
+    reference: `REF-${id}`,
+    description: `Desarrollo de un sistema ${id}`,
+    modality: 'Mínima cuantía',
+    basePriceCop: 1_000_000,
+  }) as ProcessRecord;
+const procs = (n: number) =>
+  Array.from({ length: n }, (_, i) => proc(`p${String(i).padStart(2, '0')}`));
+
+type Answer = {
+  judgments: { id: string; relevant: boolean; rationale: string }[];
+};
+/** Ids listed in a judge prompt, in order. */
+const idsIn = (prompt: string) =>
+  [...prompt.matchAll(/^id: (\S+)$/gm)].map((m) => m[1]);
+/** Answers every requested id as relevant, after `mangle` has its way. */
+function fakeLlm(mangle: (ids: string[], call: number) => string[] = (i) => i) {
+  const requests: LlmRequest<Answer>[] = [];
+  const llm: Llm = {
+    generateObject: vi.fn(async (request: LlmRequest<unknown>) => {
+      requests.push(request as LlmRequest<Answer>);
+      const ids = mangle(idsIn(request.prompt), requests.length);
+      return {
+        object: {
+          judgments: ids.map((id) => ({
+            id,
+            relevant: true,
+            rationale: 'Sí.',
+          })),
+        },
+        usage: { inputTokens: 1, outputTokens: 1 },
+      } as never;
+    }),
+  };
+  return { llm, requests };
+}
+
+describe('poolFor', () => {
+  it('pools the union of the three retrievals without duplicates', async () => {
+    const byMode: Record<string, ProcessRecord[]> = {
+      keywords: [proc('a'), proc('b')],
+      embeddings: [proc('b'), proc('c')],
+      hybrid: [proc('c'), proc('a'), proc('d')],
+    };
+    const retrieve = vi.fn(async (_p, o: { mode: string }) => byMode[o.mode]);
+    const matching = { retrieve } as unknown as MatchingService;
+
+    const pool = await poolFor(matching, profile, NOW);
+
+    expect(pool.map((p) => p.id).sort()).toEqual(['a', 'b', 'c', 'd']);
+    expect(retrieve.mock.calls.map(([, o]) => o)).toEqual(
+      expect.arrayContaining([
+        { now: NOW, mode: 'keywords', limit: 30 },
+        { now: NOW, mode: 'embeddings', limit: 30 },
+        { now: NOW, mode: 'hybrid', limit: 50 },
+      ]),
+    );
+    expect(retrieve).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('judgePool', () => {
+  it('judges only pairs that have no label yet', async () => {
+    const { llm, requests } = fakeLlm();
+    const known = { p01: { relevant: false, rationale: 'No.' } };
+    const out = await judgePool(llm, 'judge-model', profile, procs(3), known);
+    expect(requests.flatMap((r) => idsIn(r.prompt))).toEqual(['p00', 'p02']);
+    expect(Object.keys(out).sort()).toEqual(['p00', 'p01', 'p02']);
+    expect(requests[0].model).toBe('judge-model');
+  });
+
+  it('sends at most 10 processes per call', async () => {
+    const { llm, requests } = fakeLlm();
+    const pool = procs(23).reverse();
+    const out = await judgePool(llm, 'm', profile, pool, {});
+    const sent = requests.map((r) => idsIn(r.prompt));
+    expect(sent.map((ids) => ids.length)).toEqual([10, 10, 3]);
+    // Id order, whatever the pool order, so a re-run sends the same prompts.
+    expect(sent.flat()).toEqual(procs(23).map((p) => p.id));
+    expect(Object.keys(out)).toHaveLength(23);
+  });
+
+  it('retries a batch whose answer misses an id, then fails', async () => {
+    const dropFirst = fakeLlm((ids, call) => (call === 1 ? ids.slice(1) : ids));
+    const out = await judgePool(dropFirst.llm, 'm', profile, procs(3), {});
+    expect(dropFirst.requests).toHaveLength(2);
+    // The retry prompt differs, so a recorded bad answer is not replayed.
+    expect(dropFirst.requests[1].prompt).not.toBe(dropFirst.requests[0].prompt);
+    expect(Object.keys(out)).toHaveLength(3);
+
+    const duplicate = fakeLlm((ids) => [...ids, ids[0]]);
+    await expect(
+      judgePool(duplicate.llm, 'm', profile, procs(3), {}),
+    ).rejects.toThrow(/soft.*p00/);
+    expect(duplicate.requests).toHaveLength(2);
+  });
+
+  it('keeps existing labels untouched', async () => {
+    const { llm } = fakeLlm();
+    const known = {
+      p00: { relevant: false, rationale: 'Otra cosa.' },
+      gone: { relevant: true, rationale: 'Ya no está en el pool.' },
+    };
+    const out = await judgePool(llm, 'm', profile, procs(2), known);
+    expect(out.p00).toEqual({ relevant: false, rationale: 'Otra cosa.' });
+    expect(out.gone).toEqual(known.gone);
+    expect(out.p01).toEqual({ relevant: true, rationale: 'Sí.' });
+  });
+});
+
+describe('judge prompt', () => {
+  it('holds the criterion and the process fields, not the retrieval', () => {
+    expect(JUDGE_SYSTEM).toContain(JUDGE_CRITERION);
+    const long = { ...proc('x'), description: 'á'.repeat(2500) };
+    const [batch] = judgeBatches(profile, [long], {});
+    expect(batch.prompt).toContain('Desarrollo de software y servicios TI');
+    expect(batch.prompt).toContain('Hacemos software a la medida.');
+    expect(batch.prompt).toContain('ENTIDAD x');
+    expect(batch.prompt).toContain('REF-x');
+    expect(batch.prompt).toContain('Mínima cuantía');
+    expect(batch.prompt).toContain('1.000.000');
+    expect(batch.prompt).toContain('á'.repeat(2000));
+    expect(batch.prompt).not.toContain('á'.repeat(2001));
+  });
+
+  it('estimates input tokens as prompt characters over 4', () => {
+    const prompts = ['a'.repeat(40), 'b'.repeat(80)];
+    expect(estimateInputTokens(prompts)).toBe(
+      Math.ceil((2 * JUDGE_SYSTEM.length + 120) / 4),
+    );
+  });
+});
+
+describe('qrelsJson', () => {
+  it('orders profiles as given and process ids sorted', () => {
+    const qrels: Qrels = {
+      b: { z: { relevant: true, rationale: 'r' } },
+      a: {
+        y: { relevant: false, rationale: 'r' },
+        x: { relevant: true, rationale: 'r' },
+      },
+      stale: {},
+    };
+    const parsed = JSON.parse(qrelsJson(['b', 'a'], qrels));
+    expect(Object.keys(parsed)).toEqual(['b', 'a']);
+    expect(Object.keys(parsed.a)).toEqual(['x', 'y']);
+  });
+});
