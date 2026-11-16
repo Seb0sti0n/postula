@@ -1,4 +1,6 @@
+import { MAX_CATEGORIES } from '../components/category-picker';
 import type { CompanyProfile } from './api-types';
+import { BUDGET_RANGES } from './budget-ranges';
 
 const KEY = 'postula.profile.v1';
 
@@ -15,7 +17,10 @@ const strings = (v: unknown): string[] | null =>
 const money = (v: unknown): number | null | undefined =>
   v === null || (typeof v === 'number' && Number.isFinite(v)) ? v : undefined;
 
-/** Returns the saved profile minus ids the API no longer knows, or null if absent/invalid. */
+/**
+ * Returns the saved profile cleaned to what the API accepts (known unique ids, at most
+ * three activities, a budget from BUDGET_RANGES), or null if absent or not a profile.
+ */
 export function loadProfile(
   categoryIds: Set<string>,
   departments: Set<string>,
@@ -32,12 +37,18 @@ export function loadProfile(
     const maxCop = money(o.maxCop);
     if (!cats || !deps || typeof o.description !== 'string') return null;
     if (minCop === undefined || maxCop === undefined) return null;
+    const range =
+      BUDGET_RANGES.find((r) => r.minCop === minCop && r.maxCop === maxCop) ??
+      BUDGET_RANGES[0];
     return {
-      categoryIds: cats.filter((c) => categoryIds.has(c)),
-      description: o.description,
-      departments: deps.filter((d) => departments.has(d)),
-      minCop,
-      maxCop,
+      categoryIds: [...new Set(cats.filter((c) => categoryIds.has(c)))].slice(
+        0,
+        MAX_CATEGORIES,
+      ),
+      description: o.description.slice(0, 1000),
+      departments: [...new Set(deps.filter((d) => departments.has(d)))],
+      minCop: range.minCop,
+      maxCop: range.maxCop,
     };
   } catch {
     return null;
