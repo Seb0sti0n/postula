@@ -59,7 +59,12 @@ export class BudgetedLlm implements Llm {
     const record = (used: Usage) =>
       this.record(request.model, request.schemaName, used);
     async function* elements() {
-      await check();
+      try {
+        await check();
+      } catch (error) {
+        settle({ inputTokens: 0, outputTokens: 0 });
+        throw error;
+      }
       const stream = inner.streamArray(request);
       let failed = false;
       try {

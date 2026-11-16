@@ -138,6 +138,29 @@ describe('BudgetedLlm', () => {
       stream.elements[Symbol.asyncIterator]().next(),
     ).rejects.toBeInstanceOf(LlmBudgetExhaustedError);
     expect(calls).toEqual([]);
+    await expect(stream.usage).resolves.toEqual({
+      inputTokens: 0,
+      outputTokens: 0,
+    });
+  });
+
+  it("ignores next month's spend at the end of the Bogota month", async () => {
+    // 2026-11-30 23:59 Bogota = 2026-12-01 04:59 UTC, still November.
+    const lastMinute = new BudgetedLlm(
+      inner,
+      db,
+      10,
+      () => new Date('2026-12-01T04:59:00Z'),
+    );
+    // 2026-12-01 00:00 Bogota = 05:00 UTC: December's spend.
+    await seed('9.50', '2026-12-01T05:00:00Z');
+    await lastMinute.generateObject(request);
+    expect(calls).toEqual(['generate']);
+    // 2026-11-30 23:58 Bogota: November's spend.
+    await seed('9.50', '2026-12-01T04:58:00Z');
+    await expect(lastMinute.generateObject(request)).rejects.toBeInstanceOf(
+      LlmBudgetExhaustedError,
+    );
   });
 
   it('records nothing when a call fails', async () => {
