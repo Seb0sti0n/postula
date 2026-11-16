@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
+import { readRecorded, writeAtomic } from '../common/atomic-write.js';
 import { EMBEDDING_MODEL, type Embedder } from './embedder.js';
 
 export class EmbeddingCacheMissError extends Error {
@@ -41,17 +43,10 @@ export class FileCachedEmbedder implements Embedder {
   }
 
   private read(text: string): number[] | null {
-    try {
-      return JSON.parse(readFileSync(this.file(text), 'utf8'));
-    } catch {
-      return null; // missing or unreadable file is a miss
-    }
+    return readRecorded(this.file(text), z.array(z.number()));
   }
 
   private write(text: string, vector: number[]): void {
-    const file = this.file(text);
-    const tmp = `${file}.${process.pid}.tmp`;
-    writeFileSync(tmp, JSON.stringify(vector));
-    renameSync(tmp, file);
+    writeAtomic(this.file(text), JSON.stringify(vector));
   }
 }

@@ -1,12 +1,7 @@
-import {
-  existsSync,
-  readFileSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { writeAtomic } from '../common/atomic-write.js';
 import { config } from '../config.js';
 import type { Db } from '../db/db.module.js';
 import * as schema from '../db/schema.js';
@@ -66,12 +61,6 @@ const SNAPSHOT_DIR = join(EVALS_DIR, 'snapshot');
 const QRELS_FILE = join(EVALS_DIR, 'qrels.json');
 const REVIEW_FILE = join(EVALS_DIR, 'owner-review.csv');
 const AGREEMENT_FILE = join(EVALS_DIR, 'agreement.json');
-
-function writeAtomic(file: string, text: string): void {
-  const tmp = `${file}.${process.pid}.tmp`;
-  writeFileSync(tmp, text);
-  renameSync(tmp, file);
-}
 
 function readQrels(): Qrels {
   return existsSync(QRELS_FILE)

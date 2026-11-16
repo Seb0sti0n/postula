@@ -66,7 +66,10 @@ describe('FileCachedLlm', () => {
     const [file] = readdirSync(dir);
     writeFileSync(
       join(dir, file),
-      JSON.stringify({ object: { answer: 1 }, usage: {} }),
+      JSON.stringify({
+        object: { answer: 1 },
+        usage: { inputTokens: 1, outputTokens: 1 },
+      }),
     );
     await expect(
       new FileCachedLlm(null, dir).generateObject(request),
@@ -76,5 +79,34 @@ describe('FileCachedLlm', () => {
     await expect(
       new FileCachedLlm(null, dir).generateObject(request),
     ).resolves.toMatchObject({ object: { answer: 'yes' } });
+  });
+
+  describe('corrupt files', () => {
+    const recordThenCorrupt = async (content: string) => {
+      await new FileCachedLlm(inner, dir).generateObject(request);
+      const [file] = readdirSync(dir);
+      writeFileSync(join(dir, file), content);
+      return file;
+    };
+    it.each([
+      ['invalid JSON', '{not json'],
+      ['a wrong stored shape', JSON.stringify({ answer: 'yes' })],
+      [
+        'a wrong usage shape',
+        JSON.stringify({
+          object: { answer: 'yes' },
+          usage: { inputTokens: 'x' },
+        }),
+      ],
+    ])('%s is an error naming the file, not a miss', async (_, content) => {
+      const file = await recordThenCorrupt(content);
+      const error = await new FileCachedLlm(inner, dir)
+        .generateObject(request)
+        .catch((e) => e);
+      expect(error).not.toBeInstanceOf(LlmCacheMissError);
+      expect(error.message).toContain(file);
+      expect(error.message).toMatch(/delete/i);
+      expect(inner.generateObject).toHaveBeenCalledTimes(1);
+    });
   });
 });

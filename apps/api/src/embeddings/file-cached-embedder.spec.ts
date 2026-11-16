@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Embedder } from './embedder.js';
@@ -47,5 +47,23 @@ describe('FileCachedEmbedder', () => {
     await expect(
       new FileCachedEmbedder(null, dir).embed(['x']),
     ).rejects.toThrow(EmbeddingCacheMissError);
+  });
+
+  it.each([
+    ['invalid JSON', '{not json'],
+    ['a wrong stored shape', '{"a":1}'],
+    ['non-numeric entries', '["a"]'],
+  ])('%s is an error naming the file, not a miss', async (_, content) => {
+    const inner = new Fake();
+    await new FileCachedEmbedder(inner, dir).embed(['hola']);
+    const [file] = readdirSync(dir);
+    writeFileSync(join(dir, file), content);
+    const error = await new FileCachedEmbedder(inner, dir)
+      .embed(['hola'])
+      .catch((e) => e);
+    expect(error).not.toBeInstanceOf(EmbeddingCacheMissError);
+    expect(error.message).toContain(file);
+    expect(error.message).toMatch(/delete/i);
+    expect(inner.calls).toHaveLength(1);
   });
 });

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
+import { readRecorded, writeAtomic } from '../common/atomic-write.js';
 import type { Llm, LlmRequest, LlmResult } from './llm.js';
 
 /** File name (without .json) under which an answer to `request` is recorded. */
@@ -26,6 +28,13 @@ export class LlmCacheMissError extends Error {
   }
 }
 
+const RecordedSchema = z
+  .object({
+    object: z.unknown(),
+    usage: z.object({ inputTokens: z.number(), outputTokens: z.number() }),
+  })
+  .refine((r) => 'object' in r);
+
 /** Replays recorded answers from `dir`; calls `inner` (when not null) on a miss and records it. */
 export class FileCachedLlm implements Llm {
   constructor(
@@ -43,23 +52,18 @@ export class FileCachedLlm implements Llm {
 
     const result = await this.inner.generateObject(request);
     mkdirSync(this.dir, { recursive: true });
-    const tmp = `${file}.${process.pid}.tmp`;
-    writeFileSync(
-      tmp,
+    writeAtomic(
+      file,
       JSON.stringify({ model, schemaName, ...result }, null, 2) + '\n',
     );
-    renameSync(tmp, file);
     return result;
   }
 
   private read<T>(file: string, request: LlmRequest<T>): LlmResult<T> | null {
-    try {
-      const recorded = JSON.parse(readFileSync(file, 'utf8'));
-      const parsed = request.schema.safeParse(recorded.object);
-      if (!parsed.success) return null;
-      return { object: parsed.data, usage: recorded.usage };
-    } catch {
-      return null; // missing or unreadable file is a miss
-    }
+    const recorded = readRecorded(file, RecordedSchema);
+    if (!recorded) return null;
+    const parsed = request.schema.safeParse(recorded.object);
+    if (!parsed.success) return null; // no longer fits the answer schema: a miss
+    return { object: parsed.data, usage: recorded.usage };
   }
 }
