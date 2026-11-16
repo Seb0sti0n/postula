@@ -23,6 +23,7 @@ export type LlmArrayRequest<T> = {
   schemaName: string;
 };
 
+/** `usage` settles once `elements` is consumed, fails or is abandoned; it stays pending while nobody reads `elements`. */
 export type LlmStream<T> = {
   elements: AsyncIterable<T>;
   usage: Promise<LlmResult<unknown>['usage']>;
@@ -38,27 +39,36 @@ const NO_USAGE: Usage = { inputTokens: 0, outputTokens: 0 };
 
 /**
  * Wraps `source` so `usage` always settles: `finalUsage()` after a normal end,
- * zeros when the stream errors or the consumer stops early.
+ * zeros when the stream errors or the consumer stops early. `onAbandon` runs
+ * when the stream does not end normally.
  */
 export function llmStream<T>(
   source: AsyncIterable<T>,
   finalUsage: () => Promise<Usage>,
+  onAbandon: () => void = () => {},
 ): LlmStream<T> {
   let settle!: (usage: Usage) => void;
   const usage = new Promise<Usage>((resolve) => (settle = resolve));
+  let ended = false;
+  const abandon = () => {
+    if (!ended) onAbandon();
+    ended = true;
+    settle(NO_USAGE); // no-op after a normal end
+  };
   async function* elements() {
     try {
       yield* source;
+      ended = true;
       settle(await finalUsage());
     } finally {
-      settle(NO_USAGE); // no-op after a normal end
+      abandon();
     }
   }
   const iterator = elements();
   // return() before the first next() skips the generator's finally.
   const stop = iterator.return.bind(iterator);
   iterator.return = (value) => {
-    settle(NO_USAGE);
+    abandon();
     return stop(value);
   };
   return { elements: iterator, usage };
@@ -100,11 +110,15 @@ export class AiSdkLlm implements Llm {
 
   streamArray<T>(request: LlmArrayRequest<T>): LlmStream<T> {
     let failure: { error: unknown } | null = null;
+    const stopped = new AbortController();
     const result = streamText({
       model: this.anthropic(request.model),
       system: request.system,
       prompt: request.prompt,
-      abortSignal: AbortSignal.timeout(this.timeoutMs),
+      abortSignal: AbortSignal.any([
+        stopped.signal,
+        AbortSignal.timeout(this.timeoutMs),
+      ]),
       output: Output.array({
         element: request.element,
         name: request.schemaName,
@@ -119,12 +133,17 @@ export class AiSdkLlm implements Llm {
       if (failure) throw failure.error;
       await result.output; // a cut-off or invalid answer must not count as complete
     }
-    return llmStream(elements(), async () => {
-      const usage = await result.usage;
-      return {
-        inputTokens: usage.inputTokens ?? 0,
-        outputTokens: usage.outputTokens ?? 0,
-      };
-    });
+    return llmStream(
+      elements(),
+      async () => {
+        const usage = await result.usage;
+        return {
+          inputTokens: usage.inputTokens ?? 0,
+          outputTokens: usage.outputTokens ?? 0,
+        };
+      },
+      // shortcut: an abandoned stream records 0 tokens though some were billed; the provider console spend limit is the backstop. Use provider usage reports if this matters.
+      () => stopped.abort(),
+    );
   }
 }

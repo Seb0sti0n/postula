@@ -20,7 +20,8 @@ type Match = z.infer<typeof matchSchema>;
 
 /**
  * One LLM call, streamed: the candidates that fit `profile`, best first, each with a
- * short Spanish reason. Unknown and repeated ids are dropped as they arrive; at most `limit`.
+ * short Spanish reason. Unknown and repeated ids are dropped as they arrive; at most `limit`
+ * are yielded, and the rest of the answer is drained.
  */
 export function rerankStream(
   llm: Llm,
@@ -40,13 +41,13 @@ export function rerankStream(
   async function* kept() {
     const seen = new Set<string>();
     for await (const { id, reason } of stream.elements) {
-      if (!allowed.has(id) || seen.has(id)) continue;
+      // Past the limit, drain rather than stop: the answer completes, gets recorded and reports real usage.
+      if (seen.size >= limit || !allowed.has(id) || seen.has(id)) continue;
       seen.add(id);
       yield {
         id,
         reason: Array.from(reason.trim()).slice(0, REASON_CHARS).join(''),
       };
-      if (seen.size >= limit) return; // stops pulling: return() reaches the LLM stream
     }
   }
   return { elements: kept(), usage: stream.usage };

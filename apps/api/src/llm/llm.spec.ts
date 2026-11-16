@@ -140,5 +140,43 @@ describe('AiSdkLlm', () => {
       const stream = new AiSdkLlm('key').streamArray(arrayRequest);
       await expect(collect(stream.elements)).rejects.toThrow('No output');
     });
+
+    it('aborts the request when the consumer stops early', async () => {
+      streamText.mockReturnValue({
+        elementStream: items(10),
+        output: never,
+        usage: never,
+      });
+      const stream = new AiSdkLlm('key').streamArray(arrayRequest);
+      const [args] = streamText.mock.calls[0];
+      for await (const _ of stream.elements) {
+        expect(args.abortSignal.aborted).toBe(false);
+        break;
+      }
+      expect(args.abortSignal.aborted).toBe(true);
+      expect(await stream.usage).toEqual({ inputTokens: 0, outputTokens: 0 });
+    });
+
+    it('aborts the request when the consumer stops before the first element', async () => {
+      streamText.mockReturnValue({
+        elementStream: items(10),
+        output: never,
+        usage: never,
+      });
+      const stream = new AiSdkLlm('key').streamArray(arrayRequest);
+      await stream.elements[Symbol.asyncIterator]().return?.();
+      expect(streamText.mock.calls[0][0].abortSignal.aborted).toBe(true);
+    });
+
+    it('does not abort a stream that completes', async () => {
+      streamText.mockReturnValue({
+        elementStream: items(2),
+        output: Promise.resolve([]),
+        usage: Promise.resolve({ inputTokens: 1, outputTokens: 1 }),
+      });
+      const stream = new AiSdkLlm('key').streamArray(arrayRequest);
+      await collect(stream.elements);
+      expect(streamText.mock.calls[0][0].abortSignal.aborted).toBe(false);
+    });
   });
 });

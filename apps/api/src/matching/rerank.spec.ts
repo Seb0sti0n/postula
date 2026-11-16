@@ -1,4 +1,8 @@
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { getCategory } from '../categories/categories.js';
+import { FileCachedLlm } from '../llm/file-cached-llm.js';
 import type { Llm, LlmArrayRequest } from '../llm/llm.js';
 import type { ProcessRecord } from '../processes/processes.repository.js';
 import type { CompanyProfile } from './profile.js';
@@ -196,7 +200,7 @@ describe('rerankStream', () => {
     expect(Array.from(out[1].reason)).toHaveLength(140);
   });
 
-  it('rerankStream stops after limit', async () => {
+  it('rerankStream stops yielding after limit but drains the answer', async () => {
     let pulled = 0;
     let closed = false;
     const { llm } = fakeStreamLlm(async function* () {
@@ -214,7 +218,35 @@ describe('rerankStream', () => {
         .elements,
     );
     expect(out.map((m) => m.id)).toEqual(['a', 'b']);
-    expect(pulled).toBe(3);
+    expect(pulled).toBe(4);
     expect(closed).toBe(true);
+  });
+
+  it('an over-limit answer is recorded and replays offline', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rerank-cache-'));
+    try {
+      const ids = ['a', 'b', 'c', 'd', 'e'];
+      const { llm: inner } = fakeLlm(ids.map((id) => ({ id, reason: id })));
+      const candidates = ids.map((id) => proc(id));
+      const live = await rerank(
+        new FileCachedLlm(inner, dir),
+        'm',
+        profile,
+        candidates,
+        2,
+      );
+      expect(readdirSync(dir)).toHaveLength(1);
+      const replay = await rerank(
+        new FileCachedLlm(null, dir),
+        'm',
+        profile,
+        candidates,
+        2,
+      );
+      expect(replay).toEqual(live);
+      expect(replay.map((m) => m.id)).toEqual(['a', 'b']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
