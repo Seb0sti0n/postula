@@ -3,6 +3,19 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Llm, LlmRequest, LlmResult } from './llm.js';
 
+/** File name (without .json) under which an answer to `request` is recorded. */
+export function llmCacheKey(request: {
+  model: string;
+  system: string;
+  prompt: string;
+  schemaName: string;
+}): string {
+  const { model, system, prompt, schemaName } = request;
+  return createHash('sha256')
+    .update(JSON.stringify([model, system, prompt, schemaName]))
+    .digest('hex');
+}
+
 export class LlmCacheMissError extends Error {
   constructor(request: { model: string; schemaName: string }) {
     super(
@@ -21,11 +34,8 @@ export class FileCachedLlm implements Llm {
   ) {}
 
   async generateObject<T>(request: LlmRequest<T>): Promise<LlmResult<T>> {
-    const { model, system, prompt, schemaName } = request;
-    const key = createHash('sha256')
-      .update(JSON.stringify([model, system, prompt, schemaName]))
-      .digest('hex');
-    const file = join(this.dir, `${key}.json`);
+    const { model, schemaName } = request;
+    const file = join(this.dir, `${llmCacheKey(request)}.json`);
 
     const hit = this.read(file, request);
     if (hit) return hit;

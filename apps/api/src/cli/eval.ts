@@ -7,7 +7,6 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
-import { getCategory } from '../categories/categories.js';
 import { config } from '../config.js';
 import type { Db } from '../db/db.module.js';
 import * as schema from '../db/schema.js';
@@ -22,11 +21,12 @@ import {
   loadProfiles,
   poolFor,
   qrelsJson,
-  type EvalProfile,
   type Qrels,
 } from '../evals/judge.js';
 import {
+  hasOwnerAnswers,
   parseCsv,
+  reviewSheet,
   sampleForReview,
   scoreReview,
   toCsv,
@@ -146,18 +146,6 @@ async function judge(): Promise<void> {
   });
 }
 
-/** The four leading columns of a review row, which also identify it when scoring. */
-function reviewKey(
-  profile: EvalProfile,
-  process: { entity: string; description: string },
-): string[] {
-  const names = profile.categoryIds.map((id) => getCategory(id).name);
-  const sells = [names.join('; '), profile.description.trim()]
-    .filter(Boolean)
-    .join('. ');
-  return [profile.name, sells, process.entity, process.description];
-}
-
 async function review(): Promise<void> {
   if (!existsSync(QRELS_FILE)) {
     throw new Error(`No ${QRELS_FILE}; run \`pnpm eval judge\` first`);
@@ -173,49 +161,46 @@ async function review(): Promise<void> {
     readQrels(),
   );
   for (const note of short) console.warn(`Sample is short: ${note}`);
-  await withSnapshot(async (db) => {
-    const repository = new ProcessesRepository(db);
-    const found = await repository.findByIds([
-      ...new Set(pairs.map((p) => p.processId)),
-    ]);
-    const processes = new Map(found.map((p) => [p.id, p]));
-    const rows = pairs.map((pair) => {
-      const process = processes.get(pair.processId);
-      if (!process) {
-        throw new Error(
-          `Process ${pair.processId} is in qrels.json but not in the snapshot`,
-        );
-      }
-      const key = reviewKey(byId.get(pair.profileId)!, {
-        entity: process.entity,
-        description: judgedDescription(process),
-      });
-      return { key, relevant: pair.relevant };
-    });
-    if (score) {
-      const result = scoreReview(
-        parseCsv(readFileSync(REVIEW_FILE, 'utf8')),
-        rows,
-      );
-      writeAtomic(AGREEMENT_FILE, JSON.stringify(result, null, 2) + '\n');
-      console.log(
-        `Owner agreed with the judge on ${result.agreed} of ${result.rows} (${(result.agreement * 100).toFixed(1)}%)`,
-      );
-      return;
-    }
-    const header = [
-      'empresa',
-      'qué vende',
-      'entidad',
-      'descripción del proceso',
-      'owner_relevant',
-    ];
-    writeAtomic(
-      REVIEW_FILE,
-      toCsv([header, ...rows.map((r) => [...r.key, ''])]),
+  if (
+    !score &&
+    !flag('--force') &&
+    existsSync(REVIEW_FILE) &&
+    hasOwnerAnswers(parseCsv(readFileSync(REVIEW_FILE, 'utf8')))
+  ) {
+    throw new Error(
+      `${REVIEW_FILE} already has owner answers; score it with \`pnpm eval review --score\`, or pass --force to overwrite it`,
     );
+  }
+  if (score) {
+    const result = scoreReview(
+      parseCsv(readFileSync(REVIEW_FILE, 'utf8')),
+      pairs,
+    );
+    writeAtomic(AGREEMENT_FILE, JSON.stringify(result, null, 2) + '\n');
     console.log(
-      `Wrote ${rows.length} pairs to ${REVIEW_FILE}; fill owner_relevant with si or no`,
+      `Owner agreed with the judge on ${result.agreed} of ${result.rows} (${(result.agreement * 100).toFixed(1)}%)`,
+    );
+    return;
+  }
+  await withSnapshot(async (db) => {
+    const ids = [...new Set(pairs.map((p) => p.processId))];
+    const found = await new ProcessesRepository(db).findByIds(ids);
+    const missing = ids.filter((id) => !found.some((p) => p.id === id));
+    if (missing.length > 0) {
+      throw new Error(
+        `Processes ${missing.join(', ')} are in qrels.json but not in the snapshot`,
+      );
+    }
+    const processes = new Map(
+      found.map((p) => [
+        p.id,
+        { entity: p.entity, description: judgedDescription(p) },
+      ]),
+    );
+    const sheet = reviewSheet(pairs, byId, processes);
+    writeAtomic(REVIEW_FILE, toCsv(sheet));
+    console.log(
+      `Wrote ${pairs.length} pairs to ${REVIEW_FILE}; fill owner_relevant with si or no`,
     );
   });
 }
@@ -237,7 +222,7 @@ try {
     await review();
   } else {
     throw new Error(
-      `Unknown command "${command ?? ''}". Available: freeze, judge [--estimate], review [--score]`,
+      `Unknown command "${command ?? ''}". Available: freeze, judge [--estimate], review [--score] [--force]`,
     );
   }
 } catch (error) {

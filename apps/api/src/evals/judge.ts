@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { getCategory } from '../categories/categories.js';
-import type { Llm } from '../llm/llm.js';
+import { llmCacheKey } from '../llm/file-cached-llm.js';
+import type { Llm, LlmRequest } from '../llm/llm.js';
 import type { MatchingService } from '../matching/matching.service.js';
 import type { CompanyProfile } from '../matching/profile.js';
 import type { ProcessRecord } from '../processes/processes.repository.js';
@@ -125,15 +126,18 @@ export async function judgePool(
 ): Promise<Qrels[string]> {
   const labels = { ...known };
   for (const { ids, prompt } of judgeBatches(profile, pool, known)) {
+    const sent: LlmRequest<z.infer<typeof answerSchema>>[] = [];
     let request = prompt;
     for (let attempt = 1; ; attempt++) {
-      const { object } = await llm.generateObject({
+      const call = {
         model,
         system: JUDGE_SYSTEM,
         prompt: request,
         schema: answerSchema,
         schemaName: 'RelevanceJudgments',
-      });
+      };
+      sent.push(call);
+      const { object } = await llm.generateObject(call);
       const answered = object.judgments.map((j) => j.id);
       const valid =
         answered.length === ids.length &&
@@ -146,8 +150,13 @@ export async function judgePool(
         break;
       }
       if (attempt === 2) {
+        // Both bad answers are recorded, so a re-run would replay them and fail again.
+        const files = sent
+          .map((r) => `evals/cache/llm/${llmCacheKey(r)}.json`)
+          .join(' and ');
         throw new Error(
-          `Judge answered [${answered.join(', ')}] for profile ${profile.id}, batch [${ids.join(', ')}], twice; expected each id exactly once`,
+          `Judge answered [${answered.join(', ')}] for profile ${profile.id}, batch [${ids.join(', ')}], twice; expected each id exactly once. ` +
+            `To retry, delete ${files} and re-run \`pnpm eval judge\`.`,
         );
       }
       // A different prompt, so the cache does not replay the bad answer.

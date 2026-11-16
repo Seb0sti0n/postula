@@ -1,3 +1,4 @@
+import { llmCacheKey } from '../llm/file-cached-llm.js';
 import type { Llm, LlmRequest } from '../llm/llm.js';
 import type { MatchingService } from '../matching/matching.service.js';
 import type { ProcessRecord } from '../processes/processes.repository.js';
@@ -121,6 +122,23 @@ describe('judgePool', () => {
       judgePool(duplicate.llm, 'm', profile, procs(3), {}),
     ).rejects.toThrow(/soft.*p00/);
     expect(duplicate.requests).toHaveLength(2);
+  });
+
+  it('says which recorded answers to delete when a batch fails twice', async () => {
+    const duplicate = fakeLlm((ids) => [...ids, ids[0]]);
+    const error: Error = await judgePool(
+      duplicate.llm,
+      'm',
+      profile,
+      procs(3),
+      {},
+    ).catch((e) => e);
+    for (const request of duplicate.requests) {
+      expect(error.message).toContain(
+        `evals/cache/llm/${llmCacheKey(request)}.json`,
+      );
+    }
+    expect(error.message).toContain('pnpm eval judge');
   });
 
   it('keeps existing labels untouched', async () => {

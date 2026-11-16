@@ -1,4 +1,11 @@
-import { parseCsv, sampleForReview, scoreReview, toCsv } from './review.js';
+import {
+  hasOwnerAnswers,
+  parseCsv,
+  reviewSheet,
+  sampleForReview,
+  scoreReview,
+  toCsv,
+} from './review.js';
 import type { Qrels } from './judge.js';
 
 const qrelsOf = (relevant: number, notRelevant: number): Qrels => {
@@ -39,27 +46,95 @@ describe('csv', () => {
       ['', ''],
     ];
     const text = toCsv(rows);
-    expect(text.startsWith('﻿')).toBe(true);
+    expect(text.startsWith('\uFEFF')).toBe(true);
     expect(text).toContain('"Ñandú ""SAS"""');
     expect(parseCsv(text)).toEqual(rows);
     expect(parseCsv(text.replace(/\r\n/g, '\n'))).toEqual(rows);
   });
 });
 
+describe('parseCsv delimiters', () => {
+  it('reads a semicolon sheet saved by a Spanish-locale Excel, with or without BOM', () => {
+    const text = 'pair;owner_relevant\r\n"a/1";"si; claro"\r\na/2;no\r\n';
+    const rows = [
+      ['pair', 'owner_relevant'],
+      ['a/1', 'si; claro'],
+      ['a/2', 'no'],
+    ];
+    expect(parseCsv(text)).toEqual(rows);
+    expect(parseCsv('\uFEFF' + text)).toEqual(rows);
+  });
+
+  it('keeps commas inside fields of a semicolon sheet', () => {
+    expect(parseCsv('a;b\nuno, dos;tres\n')).toEqual([
+      ['a', 'b'],
+      ['uno, dos', 'tres'],
+    ]);
+  });
+});
+
+describe('reviewSheet', () => {
+  const profiles = new Map([
+    [
+      'a',
+      {
+        id: 'a',
+        name: 'Códice Labs',
+        categoryIds: ['desarrollo-software'],
+        description: 'Software a la medida.',
+        departments: [],
+        minCop: null,
+        maxCop: null,
+      },
+    ],
+  ]);
+  const processes = new Map([
+    ['p1', { entity: '@ALCALDÍA', description: '=SUMA(1) desarrollo' }],
+  ]);
+
+  it('leads with the pair id, hides the verdict and defuses formulas', () => {
+    const sheet = reviewSheet(
+      [{ profileId: 'a', processId: 'p1', relevant: true }],
+      profiles,
+      processes,
+    );
+    expect(sheet[0][0]).toBe('pair');
+    expect(sheet[0].at(-1)).toBe('owner_relevant');
+    expect(sheet[1]).toEqual([
+      'a/p1',
+      'Códice Labs',
+      'Desarrollo de software y servicios TI. Software a la medida.',
+      "'@ALCALDÍA",
+      "'=SUMA(1) desarrollo",
+      '',
+    ]);
+    expect(JSON.stringify(sheet)).not.toMatch(/true|false/);
+  });
+});
+
+describe('hasOwnerAnswers', () => {
+  const header = ['pair', 'owner_relevant'];
+  it('is true only when some owner_relevant cell is filled', () => {
+    expect(hasOwnerAnswers([header, ['a/1', ''], ['a/2', '  ']])).toBe(false);
+    expect(hasOwnerAnswers([header, ['a/1', ''], ['a/2', 'no']])).toBe(true);
+    expect(hasOwnerAnswers([])).toBe(false);
+  });
+});
+
 describe('scoreReview', () => {
   const expected = [
-    { relevant: true, key: ['A', 'x'] },
-    { relevant: false, key: ['A', 'y'] },
-    { relevant: true, key: ['B', 'z'] },
+    { profileId: 'A', processId: 'x', relevant: true },
+    { profileId: 'A', processId: 'y', relevant: false },
+    { profileId: 'B', processId: 'z', relevant: true },
   ];
-  const header = ['profile', 'entity', 'owner_relevant'];
+  const header = ['pair', 'entidad', 'owner_relevant'];
 
   it('accepts si, sí and no in any case and counts agreement', () => {
     const rows = [
       header,
-      ['A', 'x', ' SÍ '],
-      ['A', 'y', 'si'],
-      ['B', 'z', 'No'],
+      ['A/x', 'e', ' SÍ '],
+      ['A/y', 'e', 'si'],
+      ['B/z', 'e', 'No'],
     ];
     expect(scoreReview(rows, expected)).toEqual({
       rows: 3,
@@ -69,20 +144,41 @@ describe('scoreReview', () => {
   });
 
   it('names the row of a blank or unknown answer', () => {
-    const rows = [header, ['A', 'x', 'si'], ['A', 'y', ''], ['B', 'z', 'no']];
+    const rows = [
+      header,
+      ['A/x', 'e', 'si'],
+      ['A/y', 'e', ''],
+      ['B/z', 'e', 'no'],
+    ];
     expect(() => scoreReview(rows, expected)).toThrow(/row 3/i);
     rows[2][2] = 'tal vez';
     expect(() => scoreReview(rows, expected)).toThrow(/row 3.*tal vez/i);
   });
 
-  it('refuses a sheet whose rows were reordered or removed', () => {
-    const swapped = [
+  it('matches rows by pair, so sorting and edited descriptions are fine', () => {
+    const sorted = [
       header,
-      ['A', 'y', 'si'],
-      ['A', 'x', 'no'],
-      ['B', 'z', 'si'],
+      ['B/z', 'otra entidad', 'si'],
+      ['A/y', '#¿NOMBRE?', 'no'],
+      ['A/x', 'e', 'si'],
     ];
-    expect(() => scoreReview(swapped, expected)).toThrow(/row 2/i);
-    expect(() => scoreReview(swapped.slice(0, 2), expected)).toThrow(/3 rows/);
+    expect(scoreReview(sorted, expected).agreed).toBe(3);
+  });
+
+  it('refuses unknown, repeated or missing pairs', () => {
+    const rows = [header, ['A/x', 'e', 'si'], ['A/y', 'e', 'no']];
+    expect(() => scoreReview(rows, expected)).toThrow(/B\/z/);
+    expect(() => scoreReview([...rows, ['A/x', 'e', 'si']], expected)).toThrow(
+      /row 4.*A\/x/i,
+    );
+    expect(() => scoreReview([...rows, ['C/w', 'e', 'si']], expected)).toThrow(
+      /row 4.*C\/w/i,
+    );
+  });
+
+  it('says how to save the sheet when owner_relevant is missing', () => {
+    expect(() => scoreReview([['pair,entidad'], ['A/x']], expected)).toThrow(
+      /CSV UTF-8 \(comma or semicolon\)/,
+    );
   });
 });
