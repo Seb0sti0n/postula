@@ -2,9 +2,9 @@
   "name": "api",
   "version": "0.0.1",
   "description": "Postula API: SECOP II sync, storage and embeddings",
-  "author": "",
+  "author": "Sebastian Guerrero",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "nest build",

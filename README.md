@@ -65,3 +65,7 @@ put it in `.env` to lift the limit.
   truncated: the run stores what it got and closes only processes whose deadline has passed.
 - Postula identifies itself honestly to SECOP (`User-Agent: Postula/0.1`) and never impersonates a
   browser.
+
+## License
+
+[MIT](LICENSE)

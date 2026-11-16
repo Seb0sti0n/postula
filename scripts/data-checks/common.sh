@@ -1,6 +1,6 @@
 # Shared settings for the data checks. Source it; do not run it.
 # Requires curl and jq. SOCRATA_APP_TOKEN is optional (without it the API throttles).
-UA='Postula/0.1 (+https://github.com/<owner>/postula)'
+UA='Postula/0.1 (+https://github.com/Seb0sti0n/postula)'
 BASE='https://www.datos.gov.co/resource'
 PROCESSES='p6dx-8zbt'
 

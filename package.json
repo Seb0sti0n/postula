@@ -11,5 +11,6 @@
     "build": "pnpm --filter api build",
     "db:migrate": "pnpm --filter api db:migrate",
     "sync": "pnpm --filter api sync"
-  }
+  },
+  "license": "MIT"
 }

@@ -5,7 +5,7 @@ const BASE_URL = 'https://www.datos.gov.co/resource/';
 const PROCESSES_DATASET = 'p6dx-8zbt';
 
 /** Sent on every request to SECOP and datos.gov.co. Never impersonate a browser. */
-export const USER_AGENT = 'Postula/0.1 (+https://github.com/<owner>/postula)';
+export const USER_AGENT = 'Postula/0.1 (+https://github.com/Seb0sti0n/postula)';
 
 /** Large Socrata queries can hang for minutes; give up instead of blocking the sync. */
 const REQUEST_TIMEOUT_MS = 120_000;

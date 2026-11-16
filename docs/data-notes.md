@@ -104,9 +104,12 @@ contracting before ranking categories.
 ./04-honest-download.sh
 ```
 
-`GET https://community.secop.gov.co/Public/Archive/RetrieveFile/Index?DocumentId=875692167…` with
-`User-Agent: Postula/0.1 (+https://github.com/<owner>/postula)` → **HTTP 200**, `application/pdf`,
-571,195 bytes (equal to the dataset's `tamanno_archivo`), body starts with `%PDF-1.7`.
+Two downloads from `community.secop.gov.co/Public/Archive/RetrieveFile/Index`, both on 2026-11-15:
+
+| User-Agent | Document | Result |
+|---|---|---|
+| `Postula/0.1 (+https://github.com/<owner>/postula)` (placeholder, before the repo had an owner) | `DocumentId=875692167` | **HTTP 200**, `application/pdf`, 571,195 bytes (equal to the dataset's `tamanno_archivo`), `%PDF-1.7` |
+| `Postula/0.1 (+https://github.com/Seb0sti0n/postula)` (what the code sends now) | `DocumentId=742383472` | **HTTP 200**, `application/pdf`, 245,452 bytes, `%PDF-1.7` |
 
 **Conclusion:** SECOP serves documents to an honestly identified client; the 403 seen on 2026-11-12
 was specific to curl's default user agent. One request proves nothing about rate limits, so the

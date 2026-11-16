@@ -49,7 +49,9 @@ describe('SecopClient.fetchBiddable', () => {
     expect(url.searchParams.get('$order')).toBe('id_del_proceso');
     expect(url.searchParams.get('$limit')).toBe('1000');
     expect(url.searchParams.get('$select')).toContain('id_del_portafolio');
-    expect(headers.get('User-Agent')).toMatch(/^Postula\//);
+    expect(headers.get('User-Agent')).toBe(
+      'Postula/0.1 (+https://github.com/Seb0sti0n/postula)',
+    );
     expect(headers.get('User-Agent')).not.toMatch(/Mozilla|Chrome|Safari/);
     expect(headers.get('X-App-Token')).toBe('my-token');
   });
