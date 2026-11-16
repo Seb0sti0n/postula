@@ -54,6 +54,12 @@ CREATE EXTENSION IF NOT EXISTS vector;
 (a handful of requests) tolerates. Get a free token from your datos.gov.co developer settings and
 put it in `.env` to lift the limit.
 
+### Web app
+
+`pnpm dev` starts the API on port 3000 and the web app on port 3001; open http://localhost:3001.
+The web app forwards `/api/*` to `API_URL` (default `http://localhost:3000`), so the browser only
+talks to one origin. `pnpm test`, `pnpm lint` and `pnpm build` cover both apps.
+
 ## How the sync behaves
 
 - A process is biddable when it is open, its offer deadline is in the future (Colombian time) and

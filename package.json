@@ -6,9 +6,10 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "pnpm --filter api test",
-    "lint": "pnpm --filter api lint",
-    "build": "pnpm --filter api build",
+    "dev": "pnpm --parallel --filter api --filter web run \"/^(start:)?dev$/\"",
+    "test": "pnpm --filter api --filter web test",
+    "lint": "pnpm --filter api --filter web lint",
+    "build": "pnpm --filter api --filter web build",
     "db:migrate": "pnpm --filter api db:migrate",
     "sync": "pnpm --filter api sync",
     "eval": "pnpm --filter api eval"
