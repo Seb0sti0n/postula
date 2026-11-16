@@ -218,6 +218,23 @@ describe('GET /api/processes/:id (e2e)', () => {
       await upload(fixture('two-pages.pdf'), A, 'nope').expect(404);
     });
 
+    const variant = (i: number) =>
+      Buffer.concat([fixture('two-pages.pdf'), Buffer.from(`\n% ${i}`)]);
+
+    it('the eleventh upload from one connection in a day is 429', async () => {
+      for (let i = 0; i < 10; i++) await upload(variant(i)).expect(201);
+      const res = await upload(variant(10)).expect(429);
+      expect(res.body.message).toBe(
+        'Alcanzaste el límite de 10 archivos por día desde tu conexión',
+      );
+    });
+
+    it('a repeated file does not use the upload quota', async () => {
+      for (let i = 0; i < 10; i++) await upload(variant(i)).expect(201);
+      await upload(variant(3)).expect(201);
+      await upload(variant(11)).expect(429);
+    });
+
     it('the same file twice is one document', async () => {
       const first = await upload(fixture('two-pages.pdf')).expect(201);
       const second = await upload(fixture('two-pages.pdf')).expect(201);

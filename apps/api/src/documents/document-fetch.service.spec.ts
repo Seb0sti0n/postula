@@ -206,4 +206,30 @@ describe('DocumentFetchService', () => {
     await service.idle();
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
+
+  it('an upload waits for a running download before parsing', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    await repo.addUpload({
+      id: 'upload:x:c',
+      portfolioId: 'P1',
+      name: 'u.pdf',
+      sizeBytes: 1,
+      clientId: 'c',
+    });
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const fetchFn = vi.fn(async () => {
+      await held;
+      return pdfResponse(fixture('two-pages.pdf'));
+    });
+    const service = new DocumentFetchService(repo, fetchFn as never, 10);
+    service.schedule('P1');
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled());
+    const upload = service.ingestQueued('upload:x:c', fixture('two-pages.pdf'));
+    await new Promise((r) => setTimeout(r, 200));
+    expect((await statusOf('upload:x:c')).status).toBe('pending');
+    release();
+    expect(await upload).toBe('parsed');
+    expect((await statusOf('d1')).status).toBe('parsed');
+  });
 });

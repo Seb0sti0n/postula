@@ -3,6 +3,8 @@ import { bogotaNowFloating } from '../secop/normalize.js';
 /** Injection tokens: one LlmQuota per purpose, each with its own daily limit. */
 export const MATCH_QUOTA = Symbol('MATCH_QUOTA');
 export const CHAT_QUOTA = Symbol('CHAT_QUOTA');
+export const UPLOAD_QUOTA = Symbol('UPLOAD_QUOTA');
+export const MAX_UPLOADS_PER_DAY = 10;
 
 /** IPv4 as is, IPv6 by its /64 (the first four groups), a missing address as one shared key. */
 export function quotaKey(ip: string | undefined): string {

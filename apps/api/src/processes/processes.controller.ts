@@ -12,7 +12,9 @@ import {
   PayloadTooLargeException,
   Post,
   Query,
+  Req,
   Res,
+  HttpException,
   UploadedFile,
   UseFilters,
   UseInterceptors,
@@ -20,7 +22,7 @@ import {
   type ExceptionFilter,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { DocumentFetchService } from '../documents/document-fetch.service.js';
 import {
   DOCUMENT_FETCHER,
@@ -33,6 +35,12 @@ import {
 } from '../documents/documents.repository.js';
 import { SecopDocumentsClient } from '../documents/secop-documents.client.js';
 import { LLM, type Llm } from '../llm/llm.js';
+import {
+  LlmQuota,
+  MAX_UPLOADS_PER_DAY,
+  UPLOAD_QUOTA,
+  quotaKey,
+} from '../matching/llm-quota.js';
 import { toView, type ProcessView } from '../matching/match-events.js';
 import { ProcessesRepository } from './processes.repository.js';
 
@@ -95,6 +103,7 @@ export class ProcessesController {
     private readonly fetchService: DocumentFetchService,
     @Inject(DOCUMENT_FETCHER) private readonly fetcher: DocumentFetcher,
     @Inject(LLM) private readonly llm: Llm | null,
+    @Inject(UPLOAD_QUOTA) private readonly uploadQuota: LlmQuota,
   ) {}
 
   @Get(':id')
@@ -150,6 +159,7 @@ export class ProcessesController {
     @Param('id') id: string,
     @Query('clientId') clientId: string | undefined,
     @UploadedFile() file: UploadedPdf | undefined,
+    @Req() req: Request,
   ): Promise<DocumentView> {
     if (!clientId || !CLIENT_ID.test(clientId))
       throw new BadRequestException({
@@ -162,8 +172,19 @@ export class ProcessesController {
       throw new BadRequestException({ message: 'Sube un archivo PDF' });
 
     const sha = createHash('sha256').update(file.buffer).digest('hex');
+    const docId = `upload:${sha}:${clientId}`;
+    const known = await this.documents.findById(docId);
+    if (known) return toDocumentView(known);
+    // Per connection, not per clientId: the browser picks its own clientId.
+    if (!this.uploadQuota.tryTake(quotaKey(req.ip), new Date()))
+      throw new HttpException(
+        {
+          message: `Alcanzaste el límite de ${MAX_UPLOADS_PER_DAY} archivos por día desde tu conexión`,
+        },
+        429,
+      );
     const { row, created } = await this.documents.addUpload({
-      id: `upload:${sha}:${clientId}`,
+      id: docId,
       portfolioId: record.portfolioId,
       name: file.originalname.slice(0, 200),
       sizeBytes: file.buffer.length,
@@ -172,7 +193,7 @@ export class ProcessesController {
     if (!created) return toDocumentView(row);
     try {
       // pdfjs rejects a Buffer, so hand it a plain Uint8Array over the same memory.
-      await this.fetchService.ingest(
+      await this.fetchService.ingestQueued(
         row.id,
         new Uint8Array(
           file.buffer.buffer,

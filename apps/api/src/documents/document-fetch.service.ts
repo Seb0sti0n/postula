@@ -82,6 +82,16 @@ export class DocumentFetchService implements OnModuleInit {
     await this.tail;
   }
 
+  /** Runs `ingest` in the same one-at-a-time queue as downloads and resolves with its result. */
+  ingestQueued(documentId: string, bytes: Uint8Array): Promise<DocumentStatus> {
+    const run = this.tail.then(() => this.ingest(documentId, bytes));
+    this.tail = run.then(
+      () => {},
+      () => {},
+    );
+    return run;
+  }
+
   async ingest(documentId: string, bytes: Uint8Array): Promise<DocumentStatus> {
     const pages = await readPdfPages(bytes);
     const chunks = chunkPages(pages);
