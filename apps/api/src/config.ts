@@ -13,6 +13,7 @@ export type Config = {
   syncCron: string;
   llmMonthlyBudgetUsd: number;
   llmMatchesPerIpPerDay: number;
+  trustProxy: boolean;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -49,6 +50,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     syncCron: env.SYNC_CRON || '0 5 * * *',
     llmMonthlyBudgetUsd: positive('LLM_MONTHLY_BUDGET_USD', 10),
     llmMatchesPerIpPerDay: positive('LLM_MATCHES_PER_IP_PER_DAY', 20, true),
+    trustProxy: env.TRUST_PROXY === 'true',
   };
 }
 
