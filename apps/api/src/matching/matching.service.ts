@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { EMBEDDER, embedText, type Embedder } from '../embeddings/embedder.js';
 import {
   ProcessesRepository,
@@ -6,18 +6,67 @@ import {
   type SearchFilters,
   type SearchHit,
 } from '../processes/processes.repository.js';
+import { config } from '../config.js';
+import { LlmCacheMissError } from '../llm/file-cached-llm.js';
+import { LLM, type Llm } from '../llm/llm.js';
 import { fuse } from './fusion.js';
 import type { CompanyProfile } from './profile.js';
+import { rerank } from './rerank.js';
 import { embeddingQuery, keywordTerms } from './search-terms.js';
 
 export type RetrievalMode = 'keywords' | 'embeddings' | 'hybrid';
 
+export type Match = { process: ProcessRecord; reason: string | null };
+export type MatchResult = { matches: Match[]; degraded: boolean };
+
 @Injectable()
 export class MatchingService {
+  private readonly logger = new Logger(MatchingService.name);
+
   constructor(
     private readonly repository: ProcessesRepository,
     @Inject(EMBEDDER) private readonly embedder: Embedder,
+    @Inject(LLM) private readonly llm: Llm | null,
   ) {}
+
+  /**
+   * The best `limit` processes for a profile, re-ranked by the LLM with a reason each.
+   * Without an LLM, or when it fails, the first `limit` retrieved with no reasons.
+   */
+  async match(
+    profile: CompanyProfile,
+    options: { now?: Date; limit?: number } = {},
+  ): Promise<MatchResult> {
+    const { now = new Date(), limit = 15 } = options;
+    const candidates = await this.retrieve(profile, { now, limit: 50 });
+    const degraded = (): MatchResult => ({
+      matches: candidates
+        .slice(0, limit)
+        .map((process) => ({ process, reason: null })),
+      degraded: true,
+    });
+    if (!this.llm) return degraded();
+    try {
+      const ranked = await rerank(
+        this.llm,
+        config.rerankModel,
+        profile,
+        candidates,
+      );
+      const byId = new Map(candidates.map((p) => [p.id, p]));
+      return {
+        matches: ranked
+          .slice(0, limit)
+          .map(({ id, reason }) => ({ process: byId.get(id)!, reason })),
+        degraded: false,
+      };
+    } catch (error) {
+      // An offline eval with a missing recording must fail, not score the fallback.
+      if (error instanceof LlmCacheMissError) throw error;
+      this.logger.error('Re-rank failed; using retrieval order', error);
+      return degraded();
+    }
+  }
 
   /** The best `limit` open processes for a profile, in rank order. */
   async retrieve(

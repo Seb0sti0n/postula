@@ -40,10 +40,10 @@ import {
   renderTable,
   type Baseline,
 } from '../evals/report.js';
-import { K } from '../evals/metrics.js';
+import { K, type EvalConfig } from '../evals/metrics.js';
 import { freezeSnapshot, loadSnapshot } from '../evals/snapshot.js';
 import { FileCachedLlm } from '../llm/file-cached-llm.js';
-import { AiSdkLlm } from '../llm/llm.js';
+import { AiSdkLlm, type Llm } from '../llm/llm.js';
 import {
   MatchingService,
   type RetrievalMode,
@@ -95,12 +95,16 @@ async function withSnapshot(
   }
 }
 
-function matchingFor(db: Db, record = true): MatchingService {
+function matchingFor(
+  db: Db,
+  record = true,
+  llm: Llm | null = null,
+): MatchingService {
   const embedder = new FileCachedEmbedder(
     record ? new OllamaEmbedder() : null,
     join(EVALS_DIR, 'cache', 'embeddings'),
   );
-  return new MatchingService(new ProcessesRepository(db), embedder);
+  return new MatchingService(new ProcessesRepository(db), embedder, llm);
 }
 
 async function judge(): Promise<void> {
@@ -220,23 +224,41 @@ async function review(): Promise<void> {
 
 const BASELINE_FILE = join(EVALS_DIR, 'baseline.json');
 const MODES: RetrievalMode[] = ['keywords', 'embeddings', 'hybrid'];
+const RERANK_CONFIG = 'hybrid+rerank';
 
 async function run(): Promise<void> {
-  const args = parseRunArgs(process.argv.slice(3), MODES);
+  const args = parseRunArgs(process.argv.slice(3), [...MODES, RERANK_CONFIG]);
+  if (args.record && !config.anthropicApiKey) {
+    throw new Error(
+      'ANTHROPIC_API_KEY is not set; `pnpm eval run --record` needs it to record re-rank answers. Set it in .env.',
+    );
+  }
   if (!existsSync(QRELS_FILE)) {
     throw new Error(`No ${QRELS_FILE}; run \`pnpm eval judge\` first`);
   }
   const qrels = readQrels();
   const profiles = loadProfiles();
   await withSnapshot(async (db, now) => {
-    const matching = matchingFor(db, args.record);
-    const configs = MODES.map((mode) => ({
+    // Offline (no --record) a missing recording throws LlmCacheMissError and fails the run.
+    const llm = new FileCachedLlm(
+      args.record ? new AiSdkLlm(config.anthropicApiKey!) : null,
+      join(EVALS_DIR, 'cache', 'llm'),
+    );
+    const matching = matchingFor(db, args.record, llm);
+    const configs: EvalConfig[] = MODES.map((mode) => ({
       name: mode,
       run: async (profile: (typeof profiles)[number], at: Date) =>
         (await matching.retrieve(profile, { now: at, mode, limit: K })).map(
           (p) => p.id,
         ),
     }));
+    configs.push({
+      name: RERANK_CONFIG,
+      run: async (profile, at) =>
+        (await matching.match(profile, { now: at, limit: K })).matches.map(
+          (m) => m.process.id,
+        ),
+    });
     const scores = await runEval(configs, profiles, qrels, now);
     console.log(args.markdown ? renderMarkdown(scores) : renderTable(scores));
     if (args.updateBaseline) {

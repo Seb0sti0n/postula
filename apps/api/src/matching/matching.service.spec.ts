@@ -1,6 +1,9 @@
+import { Logger } from '@nestjs/common';
 import { openTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
 import { processes } from '../db/schema.js';
+import { LlmCacheMissError } from '../llm/file-cached-llm.js';
+import type { Llm } from '../llm/llm.js';
 import type { Embedder } from '../embeddings/embedder.js';
 import { ProcessesRepository } from '../processes/processes.repository.js';
 import type { CompanyProfile } from './profile.js';
@@ -49,7 +52,7 @@ describe('MatchingService', () => {
   beforeEach(async () => {
     await db.delete(processes);
     embed = vi.fn(async () => [unit(0)]);
-    service = new MatchingService(repo, { embed } as Embedder);
+    service = new MatchingService(repo, { embed } as Embedder, null);
   });
 
   it('hybrid returns keyword-only and embedding-only hits', async () => {
@@ -125,5 +128,86 @@ describe('MatchingService', () => {
     expect(ids(out)).toHaveLength(3);
     const kw = await service.retrieve(profile, { now: NOW, mode: 'keywords' });
     expect(ids(kw)[0]).toBe('two');
+  });
+
+  describe('match', () => {
+    const llmAnswering = (fn: () => unknown) =>
+      ({
+        generateObject: vi.fn(async () => ({
+          object: fn(),
+          usage: { inputTokens: 0, outputTokens: 0 },
+        })),
+      }) as unknown as Llm;
+    const withLlm = (llm: Llm | null) =>
+      new MatchingService(repo, { embed } as Embedder, llm);
+
+    beforeEach(async () => {
+      await seed('one', 'zorgblat');
+      await seed('two', 'zorgblat zorgblat desarrollo de software');
+    });
+
+    it('match returns re-ranked processes with reasons', async () => {
+      const llm = llmAnswering(() => ({
+        matches: [
+          { id: 'one', reason: 'Primero.' },
+          { id: 'two', reason: 'Segundo.' },
+        ],
+      }));
+      const out = await withLlm(llm).match(profile, { now: NOW });
+      expect(out.degraded).toBe(false);
+      expect(out.matches.map((m) => [m.process.id, m.reason])).toEqual([
+        ['one', 'Primero.'],
+        ['two', 'Segundo.'],
+      ]);
+    });
+
+    it('applies the limit after re-ranking', async () => {
+      const llm = llmAnswering(() => ({
+        matches: [
+          { id: 'two', reason: 'a' },
+          { id: 'one', reason: 'b' },
+        ],
+      }));
+      const out = await withLlm(llm).match(profile, { now: NOW, limit: 1 });
+      expect(out.matches.map((m) => m.process.id)).toEqual(['two']);
+    });
+
+    it('falls back to retrieval order when the LLM throws', async () => {
+      const error = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => {});
+      const llm = llmAnswering(() => {
+        throw new Error('boom');
+      });
+      const out = await withLlm(llm).match(profile, { now: NOW });
+      const retrieved = await service.retrieve(profile, { now: NOW });
+      expect(out.degraded).toBe(true);
+      expect(out.matches.map((m) => m.process.id)).toEqual(ids(retrieved));
+      expect(out.matches.every((m) => m.reason === null)).toBe(true);
+      expect(error).toHaveBeenCalled();
+      error.mockRestore();
+    });
+
+    it('is degraded when no LLM is configured', async () => {
+      const out = await withLlm(null).match(profile, { now: NOW });
+      expect(out.degraded).toBe(true);
+      expect(out.matches).toHaveLength(2);
+      expect(out.matches[0].reason).toBeNull();
+    });
+
+    it('an LLM that keeps nothing yields no matches and is not degraded', async () => {
+      const llm = llmAnswering(() => ({ matches: [] }));
+      const out = await withLlm(llm).match(profile, { now: NOW });
+      expect(out).toEqual({ matches: [], degraded: false });
+    });
+
+    it('rethrows a cache miss instead of degrading', async () => {
+      const llm = llmAnswering(() => {
+        throw new LlmCacheMissError({ model: 'm', schemaName: 's' });
+      });
+      await expect(withLlm(llm).match(profile, { now: NOW })).rejects.toThrow(
+        LlmCacheMissError,
+      );
+    });
   });
 });

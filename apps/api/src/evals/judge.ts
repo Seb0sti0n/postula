@@ -61,7 +61,7 @@ export async function poolFor(
   return [...pool.values()];
 }
 
-function profileText(profile: EvalProfile): string {
+export function profileText(profile: CompanyProfile): string {
   const categories = profile.categoryIds
     .map(getCategory)
     .map((c) => `- ${c.name}: ${c.description}`)
