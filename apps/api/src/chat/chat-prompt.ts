@@ -10,8 +10,12 @@ export const NOT_FOUND_ANSWER =
 const MAX_MESSAGES = 6;
 const DESCRIPTION_CHARS = 2000;
 
-export const lastMessages = (messages: LlmMessage[]): LlmMessage[] =>
-  messages.slice(-MAX_MESSAGES);
+/** The last six messages, cut so the window starts with a user message (the API rejects an assistant first). */
+export function lastMessages(messages: LlmMessage[]): LlmMessage[] {
+  const window = messages.slice(-MAX_MESSAGES);
+  const first = window.findIndex((m) => m.role === 'user');
+  return first < 0 ? window : window.slice(first);
+}
 
 export function buildChatSystem(
   process: ProcessRecord,

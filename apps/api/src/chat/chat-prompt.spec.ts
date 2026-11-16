@@ -46,18 +46,23 @@ describe('buildChatSystem', () => {
 });
 
 describe('lastMessages', () => {
-  it('sends only the last six messages', () => {
-    const all = Array.from({ length: 9 }, (_, i) => ({
+  const alternating = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
       role: i % 2 ? ('assistant' as const) : ('user' as const),
       content: `m${i}`,
     }));
-    expect(lastMessages(all).map((m) => m.content)).toEqual([
-      'm3',
-      'm4',
-      'm5',
-      'm6',
-      'm7',
-      'm8',
-    ]);
+
+  it('sends at most the last six messages', () => {
+    const sent = lastMessages(alternating(10).slice(0, 9));
+    expect(sent.length).toBeLessThanOrEqual(6);
+    expect(sent.at(-1)!.content).toBe('m8');
+  });
+
+  it('starts with a user message and ends with the last question', () => {
+    for (const n of [7, 9, 11]) {
+      const sent = lastMessages(alternating(n));
+      expect(sent[0].role).toBe('user');
+      expect(sent.at(-1)!.content).toBe(`m${n - 1}`);
+    }
   });
 });
