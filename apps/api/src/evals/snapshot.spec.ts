@@ -1,4 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import {
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { asc } from 'drizzle-orm';
@@ -85,6 +91,7 @@ describe('snapshot', () => {
         seed('A1'),
         seed('A2', { isOpen: false }),
         seed('A3', { offerDeadline: new Date('2026-11-01T00:00:00Z') }),
+        seed('A4', { offerDeadline: now }),
       ]);
     expect(await freezeSnapshot(db, dir, now)).toEqual({ count: 1 });
   });
@@ -94,6 +101,16 @@ describe('snapshot', () => {
       .insert(processes)
       .values([seed('A1'), seed('A2', { embedding: null })]);
     await expect(freezeSnapshot(db, dir, now)).rejects.toThrow(/embedding/);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+
+  it('load throws when the row count differs from meta.count', async () => {
+    await db.insert(processes).values([seed('A1'), seed('A2')]);
+    await freezeSnapshot(db, dir, now);
+    const metaFile = join(dir, 'meta.json');
+    const meta = JSON.parse(readFileSync(metaFile, 'utf8'));
+    writeFileSync(metaFile, JSON.stringify({ ...meta, count: 3 }));
+    await expect(loadSnapshot(db, dir)).rejects.toThrow(/2.*3|3.*2/);
   });
 
   it('load replaces what was in the table', async () => {
