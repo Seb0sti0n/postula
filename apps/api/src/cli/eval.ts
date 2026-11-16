@@ -31,6 +31,7 @@ import {
   scoreReview,
   toCsv,
 } from '../evals/review.js';
+import { RERANK_CONFIG, rerankConfig } from '../evals/configs.js';
 import { runEval } from '../evals/runner.js';
 import {
   baselineFrom,
@@ -224,7 +225,6 @@ async function review(): Promise<void> {
 
 const BASELINE_FILE = join(EVALS_DIR, 'baseline.json');
 const MODES: RetrievalMode[] = ['keywords', 'embeddings', 'hybrid'];
-const RERANK_CONFIG = 'hybrid+rerank';
 
 async function run(): Promise<void> {
   const args = parseRunArgs(process.argv.slice(3), [...MODES, RERANK_CONFIG]);
@@ -252,13 +252,7 @@ async function run(): Promise<void> {
           (p) => p.id,
         ),
     }));
-    configs.push({
-      name: RERANK_CONFIG,
-      run: async (profile, at) =>
-        (await matching.match(profile, { now: at, limit: K })).matches.map(
-          (m) => m.process.id,
-        ),
-    });
+    configs.push(rerankConfig(matching));
     const scores = await runEval(configs, profiles, qrels, now);
     console.log(args.markdown ? renderMarkdown(scores) : renderTable(scores));
     if (args.updateBaseline) {

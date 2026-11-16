@@ -63,7 +63,10 @@ export class MatchingService {
     } catch (error) {
       // An offline eval with a missing recording must fail, not score the fallback.
       if (error instanceof LlmCacheMissError) throw error;
-      this.logger.error('Re-rank failed; using retrieval order', error);
+      this.logger.error(
+        `Re-rank failed; using retrieval order: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
       return degraded();
     }
   }
