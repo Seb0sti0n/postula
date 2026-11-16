@@ -89,9 +89,12 @@ describe('ProcessesRepository search', () => {
 
     it('survives punctuation and operators in terms', async () => {
       await seed('a', 'redes 5G');
-      await expect(
-        repo.keywordSearch(['C&A (S.A.S) | redes: 5G!', "a'b", '\\'], open, 10),
-      ).resolves.toBeDefined();
+      const hits = await repo.keywordSearch(
+        ['C&A (S.A.S) |', 'redes: 5G!', "a'b", '\\'],
+        open,
+        10,
+      );
+      expect(ids(hits)).toEqual(['a']);
     });
 
     it('returns nothing for terms with no searchable words', async () => {
@@ -111,6 +114,23 @@ describe('ProcessesRepository search', () => {
       ]);
       const late = { ...open, now: new Date('2026-12-02T00:00:00Z') };
       expect(await repo.keywordSearch(['papelería'], late, 10)).toEqual([]);
+    });
+
+    it('excludes a deadline exactly equal to now', async () => {
+      await seed('a', 'papelería', { offerDeadline: NOW });
+      expect(await repo.keywordSearch(['papelería'], open, 10)).toEqual([]);
+    });
+
+    it('includes a price exactly equal to minCop and maxCop', async () => {
+      await seed('lo', 'papelería', { basePriceCop: 100 });
+      await seed('hi', 'papelería', { basePriceCop: 1000 });
+      await seed('under', 'papelería', { basePriceCop: 99 });
+      const hits = await repo.keywordSearch(
+        ['papelería'],
+        { ...open, minCop: 100, maxCop: 1000 },
+        10,
+      );
+      expect(ids(hits).sort()).toEqual(['hi', 'lo']);
     });
 
     it('ignores closed processes', async () => {
@@ -162,6 +182,30 @@ describe('ProcessesRepository search', () => {
       expect(hits[0].score).toBeCloseTo(1);
       expect(hits[2].score).toBeCloseTo(0);
       expect(await repo.embeddingSearch(unit(0), open, 1)).toHaveLength(1);
+    });
+  });
+
+  describe('embeddingSearch filters', () => {
+    it('applies department and price filters, keeping unknowns and boundaries', async () => {
+      const row = (id: string, extra = {}) =>
+        seed(id, id, { embedding: unit(0), ...extra });
+      await row('ok', { department: 'Antioquia', basePriceCop: 100 });
+      await row('nodep', { basePriceCop: 500 });
+      await row('noprice', { department: 'Antioquia' });
+      await row('other', { department: 'Meta', basePriceCop: 500 });
+      await row('cheap', { department: 'Antioquia', basePriceCop: 99 });
+      await row('dear', { department: 'Antioquia', basePriceCop: 1001 });
+      const hits = await repo.embeddingSearch(
+        unit(0),
+        { ...open, departments: ['Antioquia'], minCop: 100, maxCop: 1000 },
+        10,
+      );
+      expect(ids(hits).sort()).toEqual(['nodep', 'noprice', 'ok']);
+    });
+
+    it('excludes a deadline exactly equal to now', async () => {
+      await seed('a', 'a', { embedding: unit(0), offerDeadline: NOW });
+      expect(await repo.embeddingSearch(unit(0), open, 10)).toEqual([]);
     });
   });
 

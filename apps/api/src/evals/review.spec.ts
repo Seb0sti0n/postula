@@ -108,7 +108,16 @@ describe('reviewSheet', () => {
       "'=SUMA(1) desarrollo",
       '',
     ]);
-    expect(JSON.stringify(sheet)).not.toMatch(/true|false/);
+    // The judge's verdict has no column: header and row carry only these six fields.
+    expect(sheet[0]).toEqual([
+      'pair',
+      'empresa',
+      'qué vende',
+      'entidad',
+      'descripción del proceso',
+      'owner_relevant',
+    ]);
+    expect(sheet[1]).toHaveLength(sheet[0].length);
   });
 });
 

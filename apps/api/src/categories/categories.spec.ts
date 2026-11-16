@@ -18,6 +18,9 @@ describe('CATEGORIES', () => {
       expect(c.description.trim(), c.id).not.toBe('');
       expect(c.unspscFamilies.length, c.id).toBeGreaterThan(0);
       for (const f of c.unspscFamilies) expect(f, c.id).toMatch(/^\d{4}$/);
+      expect(new Set(c.unspscFamilies).size, c.id).toBe(
+        c.unspscFamilies.length,
+      );
       expect(c.keywords.length, c.id).toBeGreaterThanOrEqual(8);
       expect(c.keywords.length, c.id).toBeLessThanOrEqual(20);
     }

@@ -194,9 +194,9 @@ describe('judge prompt', () => {
 
   it('estimates input tokens as prompt characters over 4', () => {
     const prompts = ['a'.repeat(40), 'b'.repeat(80)];
-    expect(estimateInputTokens(prompts)).toBe(
-      Math.ceil((2 * JUDGE_SYSTEM.length + 120) / 4),
-    );
+    // JUDGE_SYSTEM is 870 characters: (2 * 870 + 120) / 4 = 465. Update if the prompt changes.
+    expect(JUDGE_SYSTEM).toHaveLength(870);
+    expect(estimateInputTokens(prompts)).toBe(465);
   });
 });
 

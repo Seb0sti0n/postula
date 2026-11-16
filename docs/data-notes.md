@@ -180,6 +180,8 @@ family, `5110`, has 159 contracts, so hospitals buy them mostly outside these me
 of all contracts; 82.7% counting every family they list), leaving out `8013` real estate, `9413`, `9210`, `8310`
 utilities and `9111`, each ≤ 0.3%.
 
+`distribucion-medicamentos` has almost no competitive contracts in the UNSPSC families, so its keywords carry the matching.
+
 ## Open items
 
 - Re-run checks 1 and 2 with the default (biddable) filter when `p6dx-8zbt` is restored.

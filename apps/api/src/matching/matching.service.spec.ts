@@ -110,23 +110,28 @@ describe('MatchingService', () => {
   });
 
   it('never returns two processes with the same content_key', async () => {
-    await seed('a', 'zorgblat', { contentKey: 'same', embedding: unit(0) });
-    await seed('b', 'zorgblat', { contentKey: 'same', embedding: unit(0) });
+    // b ranks better; a would win a tie by id, so b winning proves rank decides.
+    await seed('a', 'zorgblat', { contentKey: 'same' });
+    await seed('b', 'zorgblat zorgblat desarrollo de software', {
+      contentKey: 'same',
+    });
     const out = await service.retrieve(profile, { now: NOW });
-    expect(out).toHaveLength(1);
+    expect(ids(out)).toEqual(['b']);
   });
 
   it('returns full process records in rank order', async () => {
     await seed('one', 'zorgblat');
-    await seed('two', 'zorgblat zorgblat desarrollo de software');
+    await seed('two', 'zorgblat zorgblat desarrollo de software', {
+      embedding: unit(0),
+    });
     await seed('three', 'nada', { embedding: unit(0) });
     const out = await service.retrieve(profile, { now: NOW });
+    // two: keyword 1 + embedding 2; three: embedding 1; one: keyword 2.
     expect(out[0]).toMatchObject({
       entity: 'ENTIDAD',
       modality: 'Mínima cuantía',
     });
-    expect(out[0].description).toBeDefined();
-    expect(ids(out)).toHaveLength(3);
+    expect(ids(out)).toEqual(['two', 'three', 'one']);
     const kw = await service.retrieve(profile, { now: NOW, mode: 'keywords' });
     expect(ids(kw)[0]).toBe('two');
   });
