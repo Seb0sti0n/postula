@@ -15,6 +15,13 @@
       "when": 1794801106850,
       "tag": "0001_kind_retro_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794853016886,
+      "tag": "0002_flippant_red_ghost",
+      "breakpoints": true
     }
   ]
 }

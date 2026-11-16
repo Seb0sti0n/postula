@@ -1,0 +1,165 @@
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Db } from '../db/db.module.js';
+import { llmCalls } from '../db/schema.js';
+import { openTestDb } from '../../test/test-db.js';
+import { BudgetedLlm, LlmBudgetExhaustedError } from './budgeted-llm.js';
+import { llmStream, type Llm } from './llm.js';
+
+const MODEL = 'claude-haiku-5-5';
+const request = {
+  model: MODEL,
+  system: 's',
+  prompt: 'p',
+  schema: z.string(),
+  schemaName: 'thing',
+};
+const arrayRequest = {
+  model: MODEL,
+  system: 's',
+  prompt: 'p',
+  element: z.number(),
+  schemaName: 'things',
+};
+
+describe('BudgetedLlm', () => {
+  let db: Db;
+  const calls: string[] = [];
+  const inner: Llm = {
+    async generateObject() {
+      calls.push('generate');
+      return {
+        object: 'x' as never,
+        usage: { inputTokens: 1_000_000, outputTokens: 1_000_000 },
+      };
+    },
+    streamArray() {
+      calls.push('stream');
+      async function* source() {
+        yield 1 as never;
+        yield 2 as never;
+      }
+      return llmStream(source(), async () => ({
+        inputTokens: 1_000_000,
+        outputTokens: 0,
+      }));
+    },
+  };
+  const seed = (costUsd: string, at: string) =>
+    db.insert(llmCalls).values({
+      at: new Date(at),
+      model: MODEL,
+      purpose: 'seed',
+      inputTokens: 0,
+      outputTokens: 0,
+      costUsd,
+    });
+  const now = () => new Date('2026-11-15T12:00:00Z');
+  const make = () => new BudgetedLlm(inner, db, 10, now);
+
+  beforeAll(async () => {
+    db = await openTestDb();
+  });
+  beforeEach(async () => {
+    calls.length = 0;
+    await db.execute(sql`truncate table llm_calls`);
+  });
+  afterAll(async () => {
+    await db.$client.end();
+  });
+
+  it('records each call with its cost', async () => {
+    await make().generateObject(request);
+    const rows = await db.select().from(llmCalls);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      model: MODEL,
+      purpose: 'thing',
+      inputTokens: 1_000_000,
+      outputTokens: 1_000_000,
+    });
+    expect(Number(rows[0].costUsd)).toBeCloseTo(0.6, 6);
+  });
+
+  it('refuses at 90% of the budget', async () => {
+    await seed('9.00', '2026-11-10T00:00:00Z');
+    await expect(make().generateObject(request)).rejects.toBeInstanceOf(
+      LlmBudgetExhaustedError,
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it('allows just below 90%', async () => {
+    await seed('8.99', '2026-11-10T00:00:00Z');
+    await make().generateObject(request);
+    expect(calls).toEqual(['generate']);
+  });
+
+  it('counts only the current Bogota month', async () => {
+    // 2026-10-31 23:30 Bogota = 2026-11-01 04:30 UTC: October's spend.
+    await seed('9.50', '2026-11-01T04:30:00Z');
+    const nov1 = new BudgetedLlm(
+      inner,
+      db,
+      10,
+      () => new Date('2026-11-01T12:00:00Z'),
+    );
+    await nov1.generateObject(request);
+    expect(calls).toEqual(['generate']);
+    // 2026-11-01 00:30 Bogota = 05:30 UTC: November's spend.
+    await seed('9.50', '2026-11-01T05:30:00Z');
+    await expect(nov1.generateObject(request)).rejects.toBeInstanceOf(
+      LlmBudgetExhaustedError,
+    );
+  });
+
+  it('records a stream when it is fully consumed', async () => {
+    const stream = make().streamArray(arrayRequest);
+    for await (const _ of stream.elements);
+    await stream.usage;
+    const rows = await db.select().from(llmCalls);
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0].costUsd)).toBeCloseTo(0.1, 6);
+  });
+
+  it("records a stream's usage even when the consumer stops early", async () => {
+    const stream = make().streamArray(arrayRequest);
+    for await (const _ of stream.elements) break;
+    await stream.usage;
+    const rows = await db.select().from(llmCalls);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ inputTokens: 0, outputTokens: 0 });
+  });
+
+  it('refuses a stream over budget on the first pull', async () => {
+    await seed('9.00', '2026-11-10T00:00:00Z');
+    const stream = make().streamArray(arrayRequest);
+    await expect(
+      stream.elements[Symbol.asyncIterator]().next(),
+    ).rejects.toBeInstanceOf(LlmBudgetExhaustedError);
+    expect(calls).toEqual([]);
+  });
+
+  it('records nothing when a call fails', async () => {
+    const failing = new BudgetedLlm(
+      { ...inner, generateObject: () => Promise.reject(new Error('boom')) },
+      db,
+      10,
+      now,
+    );
+    await expect(failing.generateObject(request)).rejects.toThrow('boom');
+    expect(await db.select().from(llmCalls)).toHaveLength(0);
+  });
+
+  it('does not throw into the caller when the insert fails', async () => {
+    const broken = Object.create(db, {
+      insert: {
+        value: () => ({ values: () => Promise.reject(new Error('db down')) }),
+      },
+    });
+    const llm = new BudgetedLlm(inner, broken, 10, now);
+    await expect(llm.generateObject(request)).resolves.toMatchObject({
+      object: 'x',
+    });
+  });
+});

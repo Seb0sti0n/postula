@@ -34,4 +34,32 @@ describe('loadConfig', () => {
   it('refuses to hand out a test database URL that is not set', () => {
     expect(() => loadConfig(env).testDatabaseUrl).toThrow('TEST_DATABASE_URL');
   });
+
+  it('defaults budget 10 and 20 searches per IP', () => {
+    const config = loadConfig(env);
+    expect(config.llmMonthlyBudgetUsd).toBe(10);
+    expect(config.llmMatchesPerIpPerDay).toBe(20);
+    expect(
+      loadConfig({ ...env, LLM_MONTHLY_BUDGET_USD: '' }).llmMonthlyBudgetUsd,
+    ).toBe(10);
+    expect(
+      loadConfig({ ...env, LLM_MONTHLY_BUDGET_USD: '2.5' }).llmMonthlyBudgetUsd,
+    ).toBe(2.5);
+  });
+
+  it('rejects a non-positive budget', () => {
+    for (const value of ['0', '-1', 'abc', 'Infinity']) {
+      expect(() =>
+        loadConfig({ ...env, LLM_MONTHLY_BUDGET_USD: value }),
+      ).toThrow('LLM_MONTHLY_BUDGET_USD');
+    }
+  });
+
+  it('rejects a per-IP limit that is not a positive integer', () => {
+    for (const value of ['0', '-3', '1.5', 'abc']) {
+      expect(() =>
+        loadConfig({ ...env, LLM_MATCHES_PER_IP_PER_DAY: value }),
+      ).toThrow('LLM_MATCHES_PER_IP_PER_DAY');
+    }
+  });
 });

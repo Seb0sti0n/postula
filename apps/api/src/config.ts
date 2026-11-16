@@ -11,6 +11,8 @@ export type Config = {
   rerankModel: string;
   judgeModel: string;
   syncCron: string;
+  llmMonthlyBudgetUsd: number;
+  llmMatchesPerIpPerDay: number;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -18,6 +20,20 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const value = env[name];
     if (!value)
       throw new Error(`Missing required environment variable ${name}`);
+    return value;
+  };
+  const positive = (name: string, fallback: number, integer = false) => {
+    const raw = env[name];
+    if (!raw) return fallback;
+    const value = Number(raw);
+    if (
+      !Number.isFinite(value) ||
+      value <= 0 ||
+      (integer && !Number.isInteger(value))
+    )
+      throw new Error(
+        `${name} must be a positive ${integer ? 'integer' : 'number'}, got "${raw}"`,
+      );
     return value;
   };
   return {
@@ -31,6 +47,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     rerankModel: env.RERANK_MODEL || 'claude-haiku-5-5',
     judgeModel: env.JUDGE_MODEL || 'claude-opus-5-5',
     syncCron: env.SYNC_CRON || '0 5 * * *',
+    llmMonthlyBudgetUsd: positive('LLM_MONTHLY_BUDGET_USD', 10),
+    llmMatchesPerIpPerDay: positive('LLM_MATCHES_PER_IP_PER_DAY', 20, true),
   };
 }
 

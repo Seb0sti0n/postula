@@ -4,6 +4,9 @@ import {
   boolean,
   customType,
   index,
+  integer,
+  numeric,
+  serial,
   pgTable,
   text,
   timestamp,
@@ -55,4 +58,20 @@ export const processes = pgTable(
     index('processes_content_key_idx').on(table.contentKey),
     index('processes_search_idx').using('gin', table.search),
   ],
+);
+
+/** One production LLM call and what it cost; the monthly cap sums `costUsd`. */
+export const llmCalls = pgTable(
+  'llm_calls',
+  {
+    id: serial('id').primaryKey(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+    model: text('model').notNull(),
+    /** The request's `schemaName`. */
+    purpose: text('purpose').notNull(),
+    inputTokens: integer('input_tokens').notNull(),
+    outputTokens: integer('output_tokens').notNull(),
+    costUsd: numeric('cost_usd', { precision: 12, scale: 6 }).notNull(),
+  },
+  (table) => [index('llm_calls_at_idx').on(table.at)],
 );

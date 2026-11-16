@@ -1,13 +1,28 @@
 import { Module } from '@nestjs/common';
 import { config } from '../config.js';
+import { DB, type Db } from '../db/db.module.js';
+import { BudgetedLlm } from './budgeted-llm.js';
 import { AiSdkLlm, LLM } from './llm.js';
+import { PRICES_USD_PER_MTOK } from './prices.js';
 
 @Module({
   providers: [
     {
       provide: LLM,
-      useFactory: () =>
-        config.anthropicApiKey ? new AiSdkLlm(config.anthropicApiKey) : null,
+      inject: [DB],
+      useFactory: (db: Db) => {
+        if (!config.anthropicApiKey) return null;
+        // Fail at startup, not on the first paid call.
+        if (!Object.hasOwn(PRICES_USD_PER_MTOK, config.rerankModel))
+          throw new Error(
+            `RERANK_MODEL "${config.rerankModel}" has no price; add it to PRICES_USD_PER_MTOK in src/llm/prices.ts`,
+          );
+        return new BudgetedLlm(
+          new AiSdkLlm(config.anthropicApiKey),
+          db,
+          config.llmMonthlyBudgetUsd,
+        );
+      },
     },
   ],
   exports: [LLM],
