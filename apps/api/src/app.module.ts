@@ -6,6 +6,10 @@ import { CategoriesController } from './categories/categories.controller.js';
 import { DbModule } from './db/db.module.js';
 import { EmbeddingsModule } from './embeddings/embeddings.module.js';
 import { SyncModule } from './sync/sync.module.js';
+import { DocumentsModule } from './documents/documents.module.js';
+import { LlmModule } from './llm/llm.module.js';
+import { ProcessesController } from './processes/processes.controller.js';
+import { ProcessesRepository } from './processes/processes.repository.js';
 import { MatchingModule } from './matching/matching.module.js';
 
 @Module({
@@ -15,8 +19,10 @@ import { MatchingModule } from './matching/matching.module.js';
     SyncModule,
     EmbeddingsModule,
     MatchingModule,
+    DocumentsModule,
+    LlmModule,
   ],
-  controllers: [AppController, CategoriesController],
-  providers: [AppService],
+  controllers: [AppController, CategoriesController, ProcessesController],
+  providers: [AppService, ProcessesRepository],
 })
 export class AppModule {}

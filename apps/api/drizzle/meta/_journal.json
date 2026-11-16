@@ -29,6 +29,13 @@
       "when": 1794853325727,
       "tag": "0003_confused_rocket_racer",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794859006128,
+      "tag": "0004_normal_risque",
+      "breakpoints": true
     }
   ]
 }

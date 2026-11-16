@@ -196,4 +196,12 @@ export class ProcessesRepository {
     const byId = new Map(rows.map((row) => [row.id, row]));
     return [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
   }
+
+  async findById(id: string): Promise<ProcessRecord | null> {
+    const [row] = await this.db
+      .select(recordColumns)
+      .from(processes)
+      .where(eq(processes.id, id));
+    return row ?? null;
+  }
 }

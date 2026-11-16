@@ -86,3 +86,40 @@ export const matchCache = pgTable('match_cache', {
     .defaultNow(),
   matches: jsonb('matches').$type<{ id: string; reason: string }[]>().notNull(),
 });
+
+/** A file of a process: listed from SECOP's documents datasets, or uploaded by one browser. */
+export const documents = pgTable(
+  'documents',
+  {
+    /** SECOP `id_documento`, or `upload:<sha256 of the file>:<clientId>` for uploads. */
+    id: text('id').primaryKey(),
+    /** The process's `portfolio_id`, which the documents datasets are keyed by. */
+    portfolioId: text('portfolio_id').notNull(),
+    name: text('name').notNull(),
+    /** Lower case, without the dot. */
+    extension: text('extension').notNull(),
+    sizeBytes: bigint('size_bytes', { mode: 'number' }),
+    uploadedAt: timestamp('uploaded_at', { withTimezone: true }),
+    /** Null for uploads. */
+    url: text('url'),
+    source: text('source').$type<'secop' | 'upload'>().notNull(),
+    /** Set only for uploads: the anonymous browser that owns the file. */
+    clientId: text('client_id'),
+    status: text('status').$type<DocumentStatus>().notNull().default('listed'),
+    pages: integer('pages'),
+    error: text('error'),
+    listedAt: timestamp('listed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index('documents_portfolio_idx').on(table.portfolioId)],
+);
+
+export type DocumentStatus =
+  | 'listed'
+  | 'pending'
+  | 'parsed'
+  | 'no-text'
+  | 'failed'
+  | 'too-large'
+  | 'unsupported';
