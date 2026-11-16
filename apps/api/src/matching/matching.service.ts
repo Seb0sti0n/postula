@@ -9,6 +9,7 @@ import {
 import { config } from '../config.js';
 import { LlmCacheMissError } from '../llm/file-cached-llm.js';
 import { LLM, type Llm } from '../llm/llm.js';
+import { expandTerms } from './expand.js';
 import { fuse } from './fusion.js';
 import type { CompanyProfile } from './profile.js';
 import { rerank } from './rerank.js';
@@ -17,7 +18,12 @@ import { embeddingQuery, keywordTerms } from './search-terms.js';
 export type RetrievalMode = 'keywords' | 'embeddings' | 'hybrid';
 
 export type Match = { process: ProcessRecord; reason: string | null };
-export type MatchResult = { matches: Match[]; degraded: boolean };
+export type MatchResult = {
+  matches: Match[];
+  degraded: boolean;
+  /** Whether the search terms were expanded: null when not requested, false when it failed or there is no LLM. */
+  expanded: boolean | null;
+};
 
 @Injectable()
 export class MatchingService {
@@ -35,15 +41,35 @@ export class MatchingService {
    */
   async match(
     profile: CompanyProfile,
-    options: { now?: Date; limit?: number } = {},
+    options: { now?: Date; limit?: number; expand?: boolean } = {},
   ): Promise<MatchResult> {
-    const { now = new Date(), limit = 15 } = options;
-    const candidates = await this.retrieve(profile, { now, limit: 50 });
+    // Off until the eval decides whether expansion ships.
+    const { now = new Date(), limit = 15, expand = false } = options;
+    let extraTerms: string[] = [];
+    let expanded: boolean | null = expand ? false : null;
+    if (expand && this.llm) {
+      try {
+        extraTerms = await expandTerms(this.llm, config.rerankModel, profile);
+        expanded = true;
+      } catch (error) {
+        if (error instanceof LlmCacheMissError) throw error;
+        this.logger.error(
+          `Term expansion failed; searching without it: ${error instanceof Error ? error.message : String(error)}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      }
+    }
+    const candidates = await this.retrieve(profile, {
+      now,
+      limit: 50,
+      extraTerms,
+    });
     const degraded = (): MatchResult => ({
       matches: candidates
         .slice(0, limit)
         .map((process) => ({ process, reason: null })),
       degraded: true,
+      expanded,
     });
     if (!this.llm) return degraded();
     try {
@@ -59,6 +85,7 @@ export class MatchingService {
           .slice(0, limit)
           .map(({ id, reason }) => ({ process: byId.get(id)!, reason })),
         degraded: false,
+        expanded,
       };
     } catch (error) {
       // An offline eval with a missing recording must fail, not score the fallback.

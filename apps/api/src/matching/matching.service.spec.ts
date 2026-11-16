@@ -198,7 +198,7 @@ describe('MatchingService', () => {
     it('an LLM that keeps nothing yields no matches and is not degraded', async () => {
       const llm = llmAnswering(() => ({ matches: [] }));
       const out = await withLlm(llm).match(profile, { now: NOW });
-      expect(out).toEqual({ matches: [], degraded: false });
+      expect(out).toEqual({ matches: [], degraded: false, expanded: null });
     });
 
     it('rethrows a cache miss instead of degrading', async () => {
@@ -208,6 +208,60 @@ describe('MatchingService', () => {
       await expect(withLlm(llm).match(profile, { now: NOW })).rejects.toThrow(
         LlmCacheMissError,
       );
+    });
+    describe('expand', () => {
+      const termsLlm = (fn: () => unknown) =>
+        ({
+          generateObject: vi.fn(async (req: { schemaName: string }) => ({
+            object:
+              req.schemaName === 'RerankedMatches' ? { matches: [] } : fn(),
+            usage: { inputTokens: 0, outputTokens: 0 },
+          })),
+        }) as unknown as Llm;
+
+      it('passes expanded terms to retrieval when expand is on', async () => {
+        const spy = vi.spyOn(MatchingService.prototype, 'retrieve');
+        const out = await withLlm(
+          termsLlm(() => ({ terms: ['Plataforma Web'] })),
+        ).match(profile, { now: NOW, expand: true });
+        expect(spy.mock.calls[0][1]).toMatchObject({
+          extraTerms: ['plataforma web'],
+        });
+        expect(out.expanded).toBe(true);
+        spy.mockRestore();
+      });
+
+      it('does not expand unless asked', async () => {
+        const llm = termsLlm(() => ({ terms: ['x'] }));
+        const generate = vi.spyOn(llm, 'generateObject');
+        const out = await withLlm(llm).match(profile, { now: NOW });
+        expect(out.expanded).toBeNull();
+        expect(generate).toHaveBeenCalledTimes(1);
+      });
+
+      it('continues without expansion when it fails', async () => {
+        const error = vi
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation(() => {});
+        const out = await withLlm(
+          termsLlm(() => {
+            throw new Error('boom');
+          }),
+        ).match(profile, { now: NOW, expand: true });
+        expect(out.expanded).toBe(false);
+        expect(out.degraded).toBe(false);
+        expect(error).toHaveBeenCalled();
+        error.mockRestore();
+      });
+
+      it('rethrows a cache miss from expansion', async () => {
+        const llm = termsLlm(() => {
+          throw new LlmCacheMissError({ model: 'm', schemaName: 's' });
+        });
+        await expect(
+          withLlm(llm).match(profile, { now: NOW, expand: true }),
+        ).rejects.toThrow(LlmCacheMissError);
+      });
     });
   });
 });

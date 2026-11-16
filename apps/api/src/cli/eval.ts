@@ -31,7 +31,12 @@ import {
   scoreReview,
   toCsv,
 } from '../evals/review.js';
-import { RERANK_CONFIG, rerankConfig } from '../evals/configs.js';
+import {
+  EXPAND_RERANK_CONFIG,
+  RERANK_CONFIG,
+  expandRerankConfig,
+  rerankConfig,
+} from '../evals/configs.js';
 import { runEval } from '../evals/runner.js';
 import {
   baselineFrom,
@@ -227,7 +232,11 @@ const BASELINE_FILE = join(EVALS_DIR, 'baseline.json');
 const MODES: RetrievalMode[] = ['keywords', 'embeddings', 'hybrid'];
 
 async function run(): Promise<void> {
-  const args = parseRunArgs(process.argv.slice(3), [...MODES, RERANK_CONFIG]);
+  const args = parseRunArgs(process.argv.slice(3), [
+    ...MODES,
+    RERANK_CONFIG,
+    EXPAND_RERANK_CONFIG,
+  ]);
   if (args.record && !config.anthropicApiKey) {
     throw new Error(
       'ANTHROPIC_API_KEY is not set; `pnpm eval run --record` needs it to record re-rank answers. Set it in .env.',
@@ -252,7 +261,7 @@ async function run(): Promise<void> {
           (p) => p.id,
         ),
     }));
-    configs.push(rerankConfig(matching));
+    configs.push(rerankConfig(matching), expandRerankConfig(matching));
     const scores = await runEval(configs, profiles, qrels, now);
     console.log(args.markdown ? renderMarkdown(scores) : renderTable(scores));
     if (args.updateBaseline) {
