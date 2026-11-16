@@ -61,5 +61,7 @@ put it in `.env` to lift the limit.
 - Every page is fetched before anything is written. If a page fails, or the source comes back
   empty, the run stops and no process is closed.
 - A process that stops being listed is marked closed, not deleted, and reopens if it is listed again.
+- If SECOP suddenly lists fewer than half of the processes that were open, the source is presumed
+  truncated: the run stores what it got and closes only processes whose deadline has passed.
 - Postula identifies itself honestly to SECOP (`User-Agent: Postula/0.1`) and never impersonates a
   browser.

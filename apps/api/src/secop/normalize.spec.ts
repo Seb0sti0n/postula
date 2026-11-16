@@ -92,6 +92,24 @@ describe('normalizeProcess', () => {
     }
   });
 
+  it('treats a price too large to store as missing', () => {
+    const raw = {
+      ...rawProcess('CO1.REQ.5852978'),
+      precio_base: '10000000000000000000',
+    };
+
+    expect(normalizeProcess(raw)?.basePriceCop).toBeNull();
+  });
+
+  it('removes NUL characters, which Postgres text cannot hold', () => {
+    const raw = {
+      ...rawProcess('CO1.REQ.5852978'),
+      descripci_n_del_procedimiento: 'Compra\u0000 de sillas',
+    };
+
+    expect(normalizeProcess(raw)?.description).toBe('Compra de sillas');
+  });
+
   it('stores the "No Definido" placeholder as missing', () => {
     const row = normalizeProcess(rawProcess('CO1.REQ.5874644'));
 

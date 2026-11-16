@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, eq, lt, lte, sql } from 'drizzle-orm';
 import { DB, type Db } from '../db/db.module.js';
 import { processes } from '../db/schema.js';
 import type { ProcessRow } from '../secop/normalize.js';
@@ -50,12 +50,25 @@ export class ProcessesRepository {
       });
   }
 
-  /** Closes open processes the sync has not seen since `seenAt`; returns how many. */
-  async closeNotSeenSince(seenAt: Date): Promise<number> {
+  countOpen(): Promise<number> {
+    return this.db.$count(processes, eq(processes.isOpen, true));
+  }
+
+  /**
+   * Closes open processes the sync has not seen since `seenAt`; returns how many.
+   * With `onlyExpired`, closes just those whose offer deadline has also passed.
+   */
+  async closeNotSeenSince(seenAt: Date, onlyExpired = false): Promise<number> {
     const closed = await this.db
       .update(processes)
       .set({ isOpen: false })
-      .where(and(eq(processes.isOpen, true), lt(processes.lastSeenAt, seenAt)))
+      .where(
+        and(
+          eq(processes.isOpen, true),
+          lt(processes.lastSeenAt, seenAt),
+          onlyExpired ? lte(processes.offerDeadline, seenAt) : undefined,
+        ),
+      )
       .returning({ id: processes.id });
     return closed.length;
   }

@@ -143,6 +143,47 @@ describe('SyncService', () => {
     expect((await stored(B)).isOpen).toBe(true);
   });
 
+  describe('when the source lists fewer than half of the open processes', () => {
+    const until = (raw: Record<string, unknown>, deadline: string) => ({
+      ...raw,
+      fecha_de_recepcion_de: deadline,
+    });
+    // Deadlines in Bogota time: A to D stay biddable past RUN_2, E expires before it.
+    const [a, b, c, d] = [
+      A,
+      B,
+      rawProcess('CO1.REQ.5891839'),
+      rawProcess('CO1.REQ.5892290'),
+    ].map((raw) => until(raw, '2026-12-01T10:00:00.000'));
+    const e = until(rawProcess('CO1.REQ.5892740'), '2026-11-15T12:00:00.000');
+
+    it('keeps unexpired processes open and says the source looked truncated', async () => {
+      const first = await sync(RUN_1, [a, b, c, d]);
+
+      const report = await sync(RUN_2, [a]);
+
+      expect(first.sourceTruncated).toBe(false);
+      expect(report).toMatchObject({
+        stored: 1,
+        closed: 0,
+        sourceTruncated: true,
+      });
+      for (const raw of [b, c, d])
+        expect((await stored(raw)).isOpen).toBe(true);
+      expect((await stored(a)).lastSeenAt).toEqual(RUN_2);
+    });
+
+    it('still closes processes whose deadline has passed', async () => {
+      await sync(RUN_1, [a, b, c, d, e]);
+
+      const report = await sync(RUN_2, [a]);
+
+      expect(report).toMatchObject({ closed: 1, sourceTruncated: true });
+      expect((await stored(e)).isOpen).toBe(false);
+      expect((await stored(b)).isOpen).toBe(true);
+    });
+  });
+
   it('re-sync keeps an existing embedding', async () => {
     await sync(RUN_1, [A]);
     const embedding = Array.from({ length: 1024 }, () => 0.5);

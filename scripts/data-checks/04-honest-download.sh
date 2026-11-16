@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Does SECOP serve a document to a client that identifies itself honestly?
-# Downloads the newest document listed in the 2026 documents dataset, once.
+# Downloads one PDF listed in the 2026 documents dataset, once.
 set -euo pipefail
 cd "$(dirname "$0")"; . ./common.sh
 

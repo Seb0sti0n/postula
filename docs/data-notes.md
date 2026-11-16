@@ -16,8 +16,9 @@ Consequences:
 
 - Checks 1 and 2 ran on **2024 rows that were still present**, not on biddable processes. They must be
   re-run with the default filter once the dataset is restored.
-- The sync has to survive this: a run that sees an implausibly small result should not close every
-  stored process. (Not handled in Part 1; see "Open items".)
+- The sync has to survive this, and does: an empty result aborts the run and changes nothing, and a
+  result with fewer than half of the stored open processes only closes those past their deadline
+  (`sourceTruncated: true` in the sync report).
 
 ## 1. Documents → processes join
 
@@ -92,8 +93,8 @@ Top 40 values of `codigo_de_categoria_principal`:
 | 20 | V1.93141500 | 3,900 | 40 | V1.85121600 | 1,321 |
 
 **Conclusion:** the code is reliable in contracts, so contracts can supply the category list. The raw
-ranking is dominated by `8011xxxx` (temporary personnel services): the five most common codes are all
-in that family and cover 61% of the rows. In SECOP these are typically individual service contracts
+ranking is dominated by UNSPSC family `8011` (human resources services, which includes temporary
+personnel): the five most common codes are all in that family and cover 61% of the rows. In SECOP these are typically individual service contracts
 awarded directly (not verified here). Part 2 must exclude direct
 contracting before ranking categories.
 
@@ -114,5 +115,15 @@ upload fallback stays in the design.
 ## Open items
 
 - Re-run checks 1 and 2 with the default (biddable) filter when `p6dx-8zbt` is restored.
-- Decide how the sync should react to a truncated source (for example, refuse to close processes
-  when the fetched count drops sharply against the stored open count).
+- **Duplicates are only removed by process id.** The spec says the same process appears in several
+  rows. Rows with the same id are stored once; the same notice under different ids is stored once
+  per id, each with the same `content_key`. No real duplicates were left in the truncated dataset to
+  study, so the rule is undecided. Measure it at the first real sync with
+  `select count(*), count(distinct content_key) from processes where is_open`, then either collapse
+  on `content_key` at query time (Part 2) or in the sync.
+- **Which contracting methods count as biddable.** The filter only excludes direct contracting and
+  requests for information. Methods such as `Contratación régimen especial` and `Subasta de prueba`
+  pass it. List the distinct methods at the first real sync and decide.
+- `is_open` means "listed as biddable at the last successful sync", so a process stays open for up
+  to a day after its deadline passes. Queries that must be exact also filter on
+  `offer_deadline > now()`.

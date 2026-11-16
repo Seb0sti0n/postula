@@ -12,11 +12,18 @@ export type SyncReport = {
   skipped: number;
   /** Processes marked closed because SECOP no longer lists them as biddable. */
   closed: number;
+  /**
+   * True when SECOP listed fewer than half of the processes that were open.
+   * The source is then presumed truncated and only expired processes are closed.
+   */
+  sourceTruncated: boolean;
   startedAt: Date;
   finishedAt: Date;
 };
 
 const UPSERT_BATCH_SIZE = 500;
+/** Below this share of the open processes, a result is treated as a truncated source. */
+const MIN_PLAUSIBLE_SHARE = 0.5;
 
 @Injectable()
 export class SyncService {
@@ -28,7 +35,8 @@ export class SyncService {
   /**
    * Mirrors the processes that are open for bids at `now` into the database.
    * Everything is fetched before anything is written, so a run that fails
-   * part-way, or finds the source empty, closes nothing.
+   * part-way, or finds the source empty, closes nothing. A source that lists
+   * far fewer processes than are open only closes the ones past their deadline.
    */
   async runSync(now: Date = new Date()): Promise<SyncReport> {
     const byId = new Map<string, ProcessRow>();
@@ -53,19 +61,27 @@ export class SyncService {
     }
 
     const rows = [...byId.values()];
+    // Daily turnover is a small share of the open processes; losing most of them at
+    // once has only been seen when the publisher truncated the dataset.
+    const openBefore = await this.repository.countOpen();
+    const sourceTruncated = rows.length < openBefore * MIN_PLAUSIBLE_SHARE;
     for (let i = 0; i < rows.length; i += UPSERT_BATCH_SIZE) {
       await this.repository.upsertMany(
         rows.slice(i, i + UPSERT_BATCH_SIZE),
         now,
       );
     }
-    const closed = await this.repository.closeNotSeenSince(now);
+    const closed = await this.repository.closeNotSeenSince(
+      now,
+      sourceTruncated,
+    );
 
     return {
       fetched,
       stored: rows.length,
       skipped,
       closed,
+      sourceTruncated,
       startedAt: now,
       finishedAt: new Date(),
     };

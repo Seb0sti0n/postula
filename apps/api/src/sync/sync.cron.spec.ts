@@ -8,6 +8,7 @@ const REPORT: SyncReport = {
   stored: 2,
   skipped: 1,
   closed: 0,
+  sourceTruncated: false,
   startedAt: new Date('2026-11-15T10:00:00Z'),
   finishedAt: new Date('2026-11-15T10:00:05Z'),
 };

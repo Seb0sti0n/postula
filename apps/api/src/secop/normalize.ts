@@ -55,7 +55,8 @@ export function contentKey(
 /** A trimmed string, or null for anything missing, blank or SECOP's "No Definido". */
 function text(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
+  // Postgres text cannot store NUL; one such character would fail the whole batch.
+  const trimmed = value.replaceAll('\u0000', '').trim();
   return trimmed === '' || trimmed === 'No Definido' ? null : trimmed;
 }
 
@@ -93,7 +94,9 @@ export function normalizeProcess(
     description,
     modality,
     basePriceCop:
-      Number.isFinite(price) && price > 0 ? Math.round(price) : null,
+      price > 0 && Number.isSafeInteger(Math.round(price))
+        ? Math.round(price)
+        : null,
     offerDeadline,
     secopUrl: text(
       typeof url === 'object' && url !== null
