@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ChatEvent, DegradedCause } from '@/lib/api-types';
+import { ChatPanel } from './chat-panel';
+
+const fetchMock = vi.fn();
+const PLACEHOLDER = /Pregunta sobre este proceso/;
+const ndjson = (events: ChatEvent[]) =>
+  new Response(events.map((e) => JSON.stringify(e) + '\n').join(''));
+const answer: ChatEvent[] = [
+  {
+    type: 'sources',
+    sources: [
+      { n: 1, documentName: 'pliego.pdf', page: 3, url: 'https://s.example/d' },
+    ],
+  },
+  { type: 'delta', text: 'Piden 3 años [1].' },
+  { type: 'done', degraded: false },
+];
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  localStorage.clear();
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const setup = (props: { chat?: 'available' | 'no-llm'; id?: string } = {}) =>
+  render(
+    <ChatPanel
+      processId={props.id ?? 'CO1.REQ.1'}
+      clientId="00000000-0000-0000-0000-000000000000"
+      profile={null}
+      chat={props.chat ?? 'available'}
+      hasParsed
+    />,
+  );
+
+describe('ChatPanel', () => {
+  it('streams an answer with linked citations', async () => {
+    fetchMock.mockResolvedValue(ndjson(answer));
+    setup();
+    await userEvent.type(
+      screen.getByLabelText(PLACEHOLDER),
+      '¿Experiencia?{Enter}',
+    );
+    const link = await screen.findByRole('link', { name: '[1]' });
+    expect(link.getAttribute('href')).toBe('https://s.example/d');
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('/api/processes/CO1.REQ.1/chat');
+    expect(JSON.parse(init.body).messages).toEqual([
+      { role: 'user', content: '¿Experiencia?' },
+    ]);
+  });
+
+  it('Enter sends and Shift+Enter does not', async () => {
+    fetchMock.mockResolvedValue(ndjson(answer));
+    setup();
+    const box = screen.getByLabelText(PLACEHOLDER);
+    await userEvent.type(box, 'uno{Shift>}{Enter}{/Shift}dos');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((box as HTMLTextAreaElement).value).toBe('uno\ndos');
+    await userEvent.type(box, '{Enter}');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  });
+
+  it.each<[DegradedCause, RegExp]>([
+    ['no-llm', /no hay IA configurada/],
+    ['budget', /límite de uso de IA de este mes/],
+    ['rate-limit', /límite diario de preguntas/],
+  ])('shows the disabled copy for %s', async (cause, copy) => {
+    if (cause === 'no-llm') setup({ chat: 'no-llm' });
+    else {
+      fetchMock.mockResolvedValue(
+        ndjson([{ type: 'done', degraded: true, cause }]),
+      );
+      setup();
+      await userEvent.type(screen.getByLabelText(PLACEHOLDER), 'hola{Enter}');
+    }
+    expect((await screen.findByText(copy)).textContent).toMatch(copy);
+    expect(
+      (screen.getByLabelText(PLACEHOLDER) as HTMLTextAreaElement).disabled,
+    ).toBe(true);
+  });
+
+  it('offers a retry after an error', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        ndjson([{ type: 'done', degraded: true, cause: 'error' }]),
+      )
+      .mockResolvedValueOnce(ndjson(answer));
+    setup();
+    await userEvent.type(screen.getByLabelText(PLACEHOLDER), 'hola{Enter}');
+    await screen.findByText('No pudimos responder. Intenta de nuevo.');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Intentar de nuevo' }),
+    );
+    await screen.findByRole('link', { name: '[1]' });
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body).messages).toEqual([
+      { role: 'user', content: 'hola' },
+    ]);
+  });
+
+  it('restores the history for this process', async () => {
+    fetchMock.mockResolvedValue(ndjson(answer));
+    const first = setup();
+    await userEvent.type(screen.getByLabelText(PLACEHOLDER), 'hola{Enter}');
+    await screen.findByRole('link', { name: '[1]' });
+    first.unmount();
+    setup();
+    expect(await screen.findByText('hola')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '[1]' })).toBeTruthy();
+    cleanup();
+    setup({ id: 'CO1.REQ.2' });
+    expect(screen.queryByText('hola')).toBeNull();
+  });
+
+  it('a new question aborts the previous one', async () => {
+    const signals: AbortSignal[] = [];
+    fetchMock.mockImplementationOnce((_u: string, init: RequestInit) => {
+      signals.push(init.signal!);
+      return new Promise(() => {});
+    });
+    fetchMock.mockResolvedValue(ndjson(answer));
+    setup();
+    const box = screen.getByLabelText(PLACEHOLDER);
+    await userEvent.type(box, 'uno{Enter}');
+    expect(signals[0]!.aborted).toBe(false);
+    // The box stays usable while answering, so a new question supersedes.
+    await userEvent.type(box, 'dos{Enter}');
+    expect(signals[0]!.aborted).toBe(true);
+    await screen.findByRole('link', { name: '[1]' });
+  });
+
+  it('aborts on unmount', async () => {
+    let signal: AbortSignal | undefined;
+    fetchMock.mockImplementation((_u: string, init: RequestInit) => {
+      signal = init.signal!;
+      return new Promise(() => {});
+    });
+    const r = setup();
+    await userEvent.type(screen.getByLabelText(PLACEHOLDER), 'uno{Enter}');
+    r.unmount();
+    expect(signal!.aborted).toBe(true);
+  });
+});

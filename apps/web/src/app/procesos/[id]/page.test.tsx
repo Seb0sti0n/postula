@@ -44,7 +44,12 @@ beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   localStorage.clear();
   fetchMock.mockReset();
-  vi.stubGlobal('fetch', fetchMock);
+  // The chat panel's profile lookup must not consume the detail responses queued on fetchMock.
+  vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+    /^\/api\/(categories|departments)$/.test(input)
+      ? Promise.resolve(Response.json([]))
+      : fetchMock(input, init),
+  );
 });
 afterEach(() => {
   cleanup();

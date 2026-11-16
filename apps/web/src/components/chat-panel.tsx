@@ -1,0 +1,227 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import type { ChatEvent, CompanyProfile, DegradedCause } from '@/lib/api-types';
+import { renderCitations } from '@/lib/citations';
+import {
+  askChat,
+  failChat,
+  MAX_TURNS,
+  reduceChat,
+  type ChatState,
+  type ChatTurn,
+} from '@/lib/chat-state';
+import { readNdjson } from '@/lib/match-stream';
+
+const DISABLED_TEXT: Record<DegradedCause, string> = {
+  'no-llm':
+    'El chat no está disponible porque no hay IA configurada en este momento.',
+  budget:
+    'Alcanzamos el límite de uso de IA de este mes; el chat vuelve el próximo mes.',
+  'rate-limit':
+    'Se alcanzó el límite diario de preguntas con IA desde tu conexión; vuelve mañana.',
+  error: 'No pudimos responder. Intenta de nuevo.',
+};
+
+const isChatEvent = (v: unknown): v is ChatEvent => {
+  const type = (v as { type?: unknown } | null)?.type;
+  return type === 'sources' || type === 'delta' || type === 'done';
+};
+
+const storageKey = (processId: string) => `postula.chat.v1.${processId}`;
+
+function loadTurns(processId: string): ChatTurn[] {
+  try {
+    const raw: unknown = JSON.parse(
+      localStorage.getItem(storageKey(processId)) ?? '[]',
+    );
+    return Array.isArray(raw)
+      ? raw
+          .filter(
+            (t): t is ChatTurn =>
+              (t?.role === 'user' || t?.role === 'assistant') &&
+              typeof t.content === 'string' &&
+              Array.isArray(t.sources),
+          )
+          .slice(-MAX_TURNS)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTurns(processId: string, turns: ChatTurn[]): void {
+  try {
+    localStorage.setItem(
+      storageKey(processId),
+      JSON.stringify(turns.slice(-MAX_TURNS)),
+    );
+  } catch {
+    // Storage blocked or full: the history simply isn't remembered.
+  }
+}
+
+type Props = {
+  processId: string;
+  clientId: string;
+  profile: Partial<CompanyProfile> | null;
+  chat: 'available' | 'no-llm';
+  hasParsed: boolean;
+};
+
+export function ChatPanel({
+  processId,
+  clientId,
+  profile,
+  chat,
+  hasParsed,
+}: Props) {
+  const [state, setState] = useState<ChatState>({
+    turns: [],
+    status: 'idle',
+    disabled: chat === 'no-llm' ? 'no-llm' : null,
+  });
+  const [draft, setDraft] = useState('');
+  const abortRef = useRef<AbortController | null>(null);
+  const restored = useRef(false);
+
+  useEffect(() => {
+    // Read storage only after mount, so server and first client render match.
+    setState((s) => ({ ...s, turns: loadTurns(processId) }));
+    restored.current = true;
+    return () => abortRef.current?.abort();
+  }, [processId]);
+
+  useEffect(() => {
+    if (restored.current && state.status !== 'answering')
+      saveTurns(processId, state.turns);
+  }, [processId, state.turns, state.status]);
+
+  const send = async (turns: ChatTurn[]) => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    let window = turns.slice(-MAX_TURNS);
+    while (window[0]?.role === 'assistant') window = window.slice(1);
+    try {
+      const res = await fetch(
+        `/api/processes/${encodeURIComponent(processId)}/chat`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: window.map((t) => ({
+              role: t.role,
+              content: t.content.slice(0, 2000),
+            })),
+            clientId,
+            ...(profile ? { profile } : {}),
+          }),
+          signal: ctrl.signal,
+        },
+      );
+      if (!res.ok || !res.body) throw new Error(String(res.status));
+      let finished = false;
+      for await (const event of readNdjson(res.body, isChatEvent)) {
+        if (ctrl.signal.aborted) return;
+        finished ||= event.type === 'done';
+        setState((s) => reduceChat(s, event));
+      }
+      if (!finished && !ctrl.signal.aborted) setState(failChat);
+    } catch {
+      if (!ctrl.signal.aborted) setState(failChat);
+    }
+  };
+
+  const ask = (question: string, from: ChatState = state) => {
+    const next = askChat(from, question);
+    setState(next);
+    void send(next.turns);
+  };
+
+  const submit = () => {
+    const q = draft.trim();
+    if (!q || state.disabled) return;
+    setDraft('');
+    ask(q);
+  };
+
+  const retry = () => {
+    const last = state.turns.findLastIndex((t) => t.role === 'user');
+    if (last < 0) return;
+    // Drop the failed question and its partial answer; asking adds the question back.
+    ask(state.turns[last]!.content, {
+      ...state,
+      turns: state.turns.slice(0, last),
+    });
+  };
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">Pregunta sobre este proceso</h2>
+      <div aria-live="polite" className="space-y-3">
+        {state.turns.map((t, i) => (
+          <p
+            key={i}
+            className={
+              t.role === 'user'
+                ? 'ml-auto w-fit max-w-full whitespace-pre-wrap break-words rounded-lg bg-gray-100 px-4 py-2 dark:bg-gray-800'
+                : 'whitespace-pre-wrap break-words'
+            }
+          >
+            {t.role === 'user'
+              ? t.content
+              : renderCitations(t.content, t.sources)}
+          </p>
+        ))}
+        {state.status === 'error' && (
+          <div className="space-y-2">
+            <p>{DISABLED_TEXT.error}</p>
+            <button
+              type="button"
+              onClick={retry}
+              className="rounded-lg border border-gray-400 px-4 py-2 font-semibold"
+            >
+              Intentar de nuevo
+            </button>
+          </div>
+        )}
+        {state.disabled && <p>{DISABLED_TEXT[state.disabled]}</p>}
+      </div>
+      {!hasParsed && (
+        <p className="text-gray-600 dark:text-gray-400">
+          Todavía no hay documentos leídos; respondo solo con los datos del
+          proceso.
+        </p>
+      )}
+      <label className="block space-y-1">
+        <span className="sr-only">
+          Pregunta sobre este proceso, p. ej. ¿qué experiencia piden?
+        </span>
+        <textarea
+          value={draft}
+          disabled={state.disabled !== null}
+          maxLength={2000}
+          rows={3}
+          placeholder="Pregunta sobre este proceso, p. ej. ¿qué experiencia piden?"
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          className="w-full rounded-lg border border-gray-400 bg-transparent px-3 py-2"
+        />
+      </label>
+      <button
+        type="button"
+        onClick={submit}
+        disabled={state.disabled !== null}
+        className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50"
+      >
+        Preguntar
+      </button>
+    </section>
+  );
+}

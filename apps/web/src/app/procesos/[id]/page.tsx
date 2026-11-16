@@ -3,11 +3,18 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
+import type { CategoryOption } from '@/components/category-picker';
+import { ChatPanel } from '@/components/chat-panel';
 import { DocumentList } from '@/components/document-list';
 import { ProcessData } from '@/components/process-detail';
 import { UploadBox } from '@/components/upload-box';
-import type { DocumentView, ProcessDetail } from '@/lib/api-types';
+import type {
+  CompanyProfile,
+  DocumentView,
+  ProcessDetail,
+} from '@/lib/api-types';
 import { getClientId } from '@/lib/client-id';
+import { loadProfile } from '@/lib/profile-storage';
 
 const POLL_MS = 3000;
 const POLL_MAX_MS = 3 * 60 * 1000;
@@ -27,6 +34,26 @@ function ProcessView() {
   const [clientId, setClientId] = useState<string | null>(null);
   const [showUpload, setShowUpload] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
+  const [profile, setProfile] = useState<Partial<CompanyProfile> | null>(null);
+
+  useEffect(() => {
+    // The chat only uses the profile for relevance: without it (or offline) it still works.
+    const ctrl = new AbortController();
+    Promise.all([
+      fetch('/api/categories', { signal: ctrl.signal }).then((r) => r.json()),
+      fetch('/api/departments', { signal: ctrl.signal }).then((r) => r.json()),
+    ]).then(
+      ([categories, departments]: [CategoryOption[], string[]]) =>
+        setProfile(
+          loadProfile(
+            new Set(categories.map((c) => c.id)),
+            new Set(departments),
+          ),
+        ),
+      () => {},
+    );
+    return () => ctrl.abort();
+  }, []);
 
   useEffect(() => {
     const cid = getClientId();
@@ -120,6 +147,13 @@ function ProcessView() {
               </button>
             )}
           </section>
+          <ChatPanel
+            processId={id}
+            clientId={clientId}
+            profile={profile}
+            chat={load.detail.chat}
+            hasParsed={docs.some((d) => d.status === 'parsed')}
+          />
         </>
       )}
     </main>
