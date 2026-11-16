@@ -37,6 +37,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       );
     return value;
   };
+  const flag = (name: string): boolean => {
+    const raw = env[name];
+    if (!raw || raw === 'false') return false;
+    if (raw === 'true') return true;
+    throw new Error(`${name} must be "true" or "false", got "${raw}"`);
+  };
   return {
     databaseUrl: required('DATABASE_URL'),
     get testDatabaseUrl() {
@@ -50,7 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     syncCron: env.SYNC_CRON || '0 5 * * *',
     llmMonthlyBudgetUsd: positive('LLM_MONTHLY_BUDGET_USD', 10),
     llmMatchesPerIpPerDay: positive('LLM_MATCHES_PER_IP_PER_DAY', 20, true),
-    trustProxy: env.TRUST_PROXY === 'true',
+    trustProxy: flag('TRUST_PROXY'),
   };
 }
 

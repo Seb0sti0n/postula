@@ -62,4 +62,14 @@ describe('loadConfig', () => {
       ).toThrow('LLM_MATCHES_PER_IP_PER_DAY');
     }
   });
+
+  it('reads TRUST_PROXY strictly, empty meaning false', () => {
+    expect(loadConfig({ ...env, TRUST_PROXY: '' }).trustProxy).toBe(false);
+    expect(loadConfig({ ...env, TRUST_PROXY: 'false' }).trustProxy).toBe(false);
+    expect(loadConfig({ ...env, TRUST_PROXY: 'true' }).trustProxy).toBe(true);
+    for (const value of ['1', 'TRUE', 'yes'])
+      expect(() => loadConfig({ ...env, TRUST_PROXY: value })).toThrow(
+        'TRUST_PROXY',
+      );
+  });
 });

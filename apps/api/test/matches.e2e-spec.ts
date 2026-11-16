@@ -220,6 +220,12 @@ describe('HTTP API (e2e)', () => {
         degraded: true,
         cause: 'rate-limit',
       });
+      // Only the hop our one proxy appended counts; a client-supplied entry is ignored.
+      expect(await done('10.0.0.9, 10.0.0.1', 'cuatro')).toEqual({
+        type: 'done',
+        degraded: true,
+        cause: 'rate-limit',
+      });
       expect(await done('10.0.0.2', 'tres')).toEqual({
         type: 'done',
         degraded: false,
