@@ -1,11 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { getCategory } from '../categories/categories.js';
 import { llmCacheKey } from '../llm/file-cached-llm.js';
 import type { Llm, LlmRequest } from '../llm/llm.js';
 import type { MatchingService } from '../matching/matching.service.js';
-import type { CompanyProfile } from '../matching/profile.js';
+import { profileText, type CompanyProfile } from '../matching/profile.js';
 import type { ProcessRecord } from '../processes/processes.repository.js';
 
 export type EvalProfile = CompanyProfile & { id: string; name: string };
@@ -59,15 +58,6 @@ export async function poolFor(
     }
   }
   return [...pool.values()];
-}
-
-export function profileText(profile: CompanyProfile): string {
-  const categories = profile.categoryIds
-    .map(getCategory)
-    .map((c) => `- ${c.name}: ${c.description}`)
-    .join('\n');
-  const own = profile.description.trim() || '(sin descripción)';
-  return `Company categories:\n${categories}\n\nThe owner describes the business:\n${own}`;
 }
 
 /** The part of a process description the judge (and the owner's review sheet) sees. */

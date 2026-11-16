@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { profileText } from '../evals/judge.js';
 import type { Llm } from '../llm/llm.js';
 import type { ProcessRecord } from '../processes/processes.repository.js';
-import type { CompanyProfile } from './profile.js';
+import { profileText, type CompanyProfile } from './profile.js';
 
 const DESCRIPTION_CHARS = 600;
 const REASON_CHARS = 140;
