@@ -123,3 +123,10 @@ export type DocumentStatus =
   | 'failed'
   | 'too-large'
   | 'unsupported';
+
+/** When a process's SECOP document list was last fetched, even if it was empty or the call failed. */
+export const documentListings = pgTable('document_listings', {
+  portfolioId: text('portfolio_id').primaryKey(),
+  listedAt: timestamp('listed_at', { withTimezone: true }),
+  failedAt: timestamp('failed_at', { withTimezone: true }),
+});

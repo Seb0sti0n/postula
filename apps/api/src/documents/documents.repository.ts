@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, max, or, sql } from 'drizzle-orm';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { DB, type Db } from '../db/db.module.js';
-import { documents, type DocumentStatus } from '../db/schema.js';
+import {
+  documentListings,
+  documents,
+  type DocumentStatus,
+} from '../db/schema.js';
 import type { DocumentRef } from './secop-documents.client.js';
 
 export type DocumentRow = typeof documents.$inferSelect;
@@ -60,18 +64,36 @@ export class DocumentsRepository {
       });
   }
 
-  /** When this process's SECOP list was last stored; null if never. */
-  async lastListedAt(portfolioId: string): Promise<Date | null> {
+  async listingState(
+    portfolioId: string,
+  ): Promise<{ listedAt: Date | null; failedAt: Date | null }> {
     const [row] = await this.db
-      .select({ at: max(documents.listedAt) })
-      .from(documents)
-      .where(
-        and(
-          eq(documents.portfolioId, portfolioId),
-          eq(documents.source, 'secop'),
-        ),
-      );
-    return row?.at ?? null;
+      .select()
+      .from(documentListings)
+      .where(eq(documentListings.portfolioId, portfolioId));
+    return { listedAt: row?.listedAt ?? null, failedAt: row?.failedAt ?? null };
+  }
+
+  /** Records a successful listing, even an empty one. */
+  async markListed(portfolioId: string): Promise<void> {
+    await this.db
+      .insert(documentListings)
+      .values({ portfolioId, listedAt: new Date() })
+      .onConflictDoUpdate({
+        target: documentListings.portfolioId,
+        set: { listedAt: new Date(), failedAt: null },
+      });
+  }
+
+  /** Records a failed listing; the last good `listedAt` is kept. */
+  async markFailed(portfolioId: string): Promise<void> {
+    await this.db
+      .insert(documentListings)
+      .values({ portfolioId, failedAt: new Date() })
+      .onConflictDoUpdate({
+        target: documentListings.portfolioId,
+        set: { failedAt: new Date() },
+      });
   }
 
   async setStatus(

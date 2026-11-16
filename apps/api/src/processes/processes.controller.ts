@@ -23,6 +23,7 @@ import { toView, type ProcessView } from '../matching/match-events.js';
 import { ProcessesRepository } from './processes.repository.js';
 
 const REFRESH_AFTER_MS = 24 * 60 * 60 * 1000;
+const RETRY_AFTER_FAILURE_MS = 60 * 60 * 1000;
 const CLIENT_ID = /^[0-9a-f-]{36}$/;
 
 export type DocumentView = {
@@ -105,18 +106,24 @@ export class ProcessesController {
   }
 
   private async refreshList(portfolioId: string): Promise<void> {
-    const last = await this.documents.lastListedAt(portfolioId);
+    const { listedAt, failedAt } =
+      await this.documents.listingState(portfolioId);
     const now = new Date();
-    if (last && now.getTime() - last.getTime() < REFRESH_AFTER_MS) return;
+    if (listedAt && now.getTime() - listedAt.getTime() < REFRESH_AFTER_MS)
+      return;
+    if (failedAt && now.getTime() - failedAt.getTime() < RETRY_AFTER_FAILURE_MS)
+      return;
     try {
       await this.documents.upsertListed(
         portfolioId,
         await this.secopDocuments.list(portfolioId, now),
       );
+      await this.documents.markListed(portfolioId);
     } catch (error) {
       this.logger.warn(
         `Could not list documents of ${portfolioId}: ${String(error)}`,
       );
+      await this.documents.markFailed(portfolioId);
     }
   }
 }

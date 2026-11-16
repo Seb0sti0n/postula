@@ -4,7 +4,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { DB, type Db } from '../src/db/db.module.js';
-import { documents, processes } from '../src/db/schema.js';
+import { documentListings, documents, processes } from '../src/db/schema.js';
 import { DOCUMENT_FETCHER } from '../src/documents/documents.module.js';
 import { SecopDocumentsClient } from '../src/documents/secop-documents.client.js';
 import { EMBEDDER } from '../src/embeddings/embedder.js';
@@ -47,6 +47,7 @@ describe('GET /api/processes/:id (e2e)', () => {
   beforeEach(async () => {
     db = await openTestDb();
     await db.delete(documents);
+    await db.delete(documentListings);
     await db.delete(processes);
     await db.insert(processes).values({
       id: 'p1',
@@ -113,6 +114,25 @@ describe('GET /api/processes/:id (e2e)', () => {
       .expect(200);
     expect(res.body.documents).toEqual([]);
     expect(res.body.process.id).toBe('p1');
+  });
+
+  it('an empty listing does not call SECOP again within 24 hours', async () => {
+    list.mockResolvedValue([]);
+    await request(app.getHttpServer()).get('/api/processes/p1').expect(200);
+    await request(app.getHttpServer()).get('/api/processes/p1').expect(200);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failure is not retried within an hour but is retried after it', async () => {
+    list.mockRejectedValue(new Error('down'));
+    await request(app.getHttpServer()).get('/api/processes/p1').expect(200);
+    await request(app.getHttpServer()).get('/api/processes/p1').expect(200);
+    expect(list).toHaveBeenCalledTimes(1);
+    await db
+      .update(documentListings)
+      .set({ failedAt: new Date(Date.now() - 2 * 3_600_000) });
+    await request(app.getHttpServer()).get('/api/processes/p1').expect(200);
+    expect(list).toHaveBeenCalledTimes(2);
   });
 
   it('chat is no-llm without a key', async () => {
