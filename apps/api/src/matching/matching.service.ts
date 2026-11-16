@@ -130,14 +130,15 @@ export class MatchingService {
       limit,
       expand,
     );
-    const cached = this.llm ? await this.cache?.get(key) : null;
+    // Expansion changes the candidates, so its cached matches could only be checked by paying for it again.
+    const cache = expand ? undefined : this.cache;
+    const cached = this.llm ? await cache?.get(key) : null;
     let cause: DegradedCause | null = this.llm ? null : 'no-llm';
     if (!cached && this.llm && options.clientKey && this.quota) {
       if (!this.quota.tryTake(options.clientKey, now)) cause = 'rate-limit';
     }
     let extraTerms: string[] = [];
     if (expand) state.expanded = false;
-    // A cache hit skips expansion, so it can only emit cached matches that today's plain retrieval finds.
     if (expand && this.llm && !cached && !cause) {
       try {
         extraTerms = await expandTerms(this.llm, config.rerankModel, profile);
@@ -208,7 +209,7 @@ export class MatchingService {
       // An aborted pull may never settle; do not wait for it.
       if (!signal?.aborted) await closing;
     }
-    await this.cache?.put(key, kept);
+    await cache?.put(key, kept);
     yield { type: 'done', degraded: false };
   }
 

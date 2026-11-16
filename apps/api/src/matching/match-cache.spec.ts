@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { openTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
@@ -48,5 +49,18 @@ describe('MatchCache', () => {
     await cache.put('new', []);
     expect(await cache.get('old')).toBeNull();
     expect(await cache.get('new')).toEqual([]);
+  });
+
+  it('a broken database is a miss on read and is ignored on write', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+    const boom = () => {
+      throw new Error('db down');
+    };
+    const broken = new MatchCache({
+      select: boom,
+      insert: boom,
+    } as unknown as Db);
+    await expect(broken.get('k')).resolves.toBeNull();
+    await expect(broken.put('k', [])).resolves.toBeUndefined();
   });
 });

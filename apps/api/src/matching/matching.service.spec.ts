@@ -487,6 +487,26 @@ describe('MatchingService', () => {
       expect(take).toHaveBeenCalledTimes(1);
     });
 
+    it('expansion bypasses the cache', async () => {
+      const cache = new MatchCache(db);
+      const get = vi.spyOn(cache, 'get');
+      const llm = {
+        generateObject: vi.fn(async () => ({
+          object: { terms: [] },
+          usage: { inputTokens: 0, outputTokens: 0 },
+        })),
+        streamArray: answering({ id: 'one', reason: 'a' }),
+      } as unknown as Llm;
+      await drain(
+        make(llm, undefined, cache).matchStream(profile, {
+          now: NOW,
+          expand: true,
+        }),
+      );
+      expect(get).not.toHaveBeenCalled();
+      expect(await db.select().from(matchCache)).toHaveLength(0);
+    });
+
     it('a degraded result is not cached', async () => {
       vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
       const cache = new MatchCache(db);
