@@ -31,10 +31,23 @@ import {
   scoreReview,
   toCsv,
 } from '../evals/review.js';
+import { runEval } from '../evals/runner.js';
+import {
+  baselineFrom,
+  checkGate,
+  parseRunArgs,
+  renderMarkdown,
+  renderTable,
+  type Baseline,
+} from '../evals/report.js';
+import { K } from '../evals/metrics.js';
 import { freezeSnapshot, loadSnapshot } from '../evals/snapshot.js';
 import { FileCachedLlm } from '../llm/file-cached-llm.js';
 import { AiSdkLlm } from '../llm/llm.js';
-import { MatchingService } from '../matching/matching.service.js';
+import {
+  MatchingService,
+  type RetrievalMode,
+} from '../matching/matching.service.js';
 import { ProcessesRepository } from '../processes/processes.repository.js';
 
 // `pnpm eval <command>`: matching evaluation tools. Runs without starting Nest.
@@ -82,9 +95,9 @@ async function withSnapshot(
   }
 }
 
-function matchingFor(db: Db): MatchingService {
+function matchingFor(db: Db, record = true): MatchingService {
   const embedder = new FileCachedEmbedder(
-    new OllamaEmbedder(),
+    record ? new OllamaEmbedder() : null,
     join(EVALS_DIR, 'cache', 'embeddings'),
   );
   return new MatchingService(new ProcessesRepository(db), embedder);
@@ -205,6 +218,49 @@ async function review(): Promise<void> {
   });
 }
 
+const BASELINE_FILE = join(EVALS_DIR, 'baseline.json');
+const MODES: RetrievalMode[] = ['keywords', 'embeddings', 'hybrid'];
+
+async function run(): Promise<void> {
+  const args = parseRunArgs(process.argv.slice(3), MODES);
+  if (!existsSync(QRELS_FILE)) {
+    throw new Error(`No ${QRELS_FILE}; run \`pnpm eval judge\` first`);
+  }
+  const qrels = readQrels();
+  const profiles = loadProfiles();
+  await withSnapshot(async (db, now) => {
+    const matching = matchingFor(db, args.record);
+    const configs = MODES.map((mode) => ({
+      name: mode,
+      run: async (profile: (typeof profiles)[number], at: Date) =>
+        (await matching.retrieve(profile, { now: at, mode, limit: K })).map(
+          (p) => p.id,
+        ),
+    }));
+    const scores = await runEval(configs, profiles, qrels, now);
+    console.log(args.markdown ? renderMarkdown(scores) : renderTable(scores));
+    if (args.updateBaseline) {
+      const score = scores.find((s) => s.name === args.updateBaseline)!;
+      writeAtomic(
+        BASELINE_FILE,
+        JSON.stringify(baselineFrom(score, now), null, 2) + '\n',
+      );
+      console.log(`Wrote ${BASELINE_FILE}`);
+      return;
+    }
+    if (!existsSync(BASELINE_FILE)) {
+      console.log(
+        'No baseline.json yet; create it with `pnpm eval run --update-baseline=<config>`.',
+      );
+      return;
+    }
+    const baseline: Baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
+    const failures = checkGate(scores, baseline);
+    for (const f of failures) console.error(`REGRESSION: ${f}`);
+    if (failures.length > 0) process.exitCode = 1;
+  });
+}
+
 try {
   if (command === 'freeze') {
     const db = drizzle({ connection: config.databaseUrl, schema });
@@ -218,11 +274,13 @@ try {
     }
   } else if (command === 'judge') {
     await judge();
+  } else if (command === 'run') {
+    await run();
   } else if (command === 'review') {
     await review();
   } else {
     throw new Error(
-      `Unknown command "${command ?? ''}". Available: freeze, judge [--estimate], review [--score] [--force]`,
+      `Unknown command "${command ?? ''}". Available: freeze, judge [--estimate], review [--score] [--force], run [--record] [--update-baseline=<config>] [--markdown]`,
     );
   }
 } catch (error) {
