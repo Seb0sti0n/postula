@@ -76,6 +76,9 @@ export function llmStream<T>(
   return { elements: iterator, usage };
 }
 
+/** Caps every answer, so a prompt (which carries the visitor's description) can't run up a long, costly reply. */
+export const MAX_OUTPUT_TOKENS = 8_000;
+
 /** Injection token. The value is an Llm, or null when no API key is set. */
 export const LLM = Symbol('LLM');
 
@@ -94,6 +97,7 @@ export class AiSdkLlm implements Llm {
       model: this.anthropic(request.model),
       system: request.system,
       prompt: request.prompt,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
       // No temperature: current Claude models reject sampling parameters; the recordings make evals reproducible.
       abortSignal: AbortSignal.timeout(this.timeoutMs),
       output: Output.object({
@@ -117,6 +121,7 @@ export class AiSdkLlm implements Llm {
       model: this.anthropic(request.model),
       system: request.system,
       prompt: request.prompt,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
       abortSignal: AbortSignal.any([
         stopped.signal,
         AbortSignal.timeout(this.timeoutMs),
@@ -145,7 +150,7 @@ export class AiSdkLlm implements Llm {
           outputTokens: usage.outputTokens ?? 0,
         };
       },
-      // shortcut: an abandoned stream records 0 tokens though some were billed; the provider console spend limit is the backstop. Use provider usage reports if this matters.
+      // An abandoned stream reports zeros; BudgetedLlm books an estimate for it.
       () => stopped.abort(),
     );
   }

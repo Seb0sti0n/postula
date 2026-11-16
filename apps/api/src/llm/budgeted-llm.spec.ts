@@ -4,7 +4,7 @@ import type { Db } from '../db/db.module.js';
 import { llmCalls } from '../db/schema.js';
 import { openTestDb } from '../../test/test-db.js';
 import { BudgetedLlm, LlmBudgetExhaustedError } from './budgeted-llm.js';
-import { llmStream, type Llm } from './llm.js';
+import { llmStream, MAX_OUTPUT_TOKENS, type Llm } from './llm.js';
 
 const MODEL = 'claude-haiku-5-5';
 const request = {
@@ -122,13 +122,76 @@ describe('BudgetedLlm', () => {
     expect(Number(rows[0].costUsd)).toBeCloseTo(0.1, 6);
   });
 
-  it("records a stream's usage even when the consumer stops early", async () => {
-    const stream = make().streamArray(arrayRequest);
+  it('books an estimate when the consumer stops early, so abandoning is never free', async () => {
+    const stream = make().streamArray({
+      ...arrayRequest,
+      prompt: 'p'.repeat(2999),
+    });
     for await (const _ of stream.elements) break;
     await stream.usage;
     const rows = await db.select().from(llmCalls);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ inputTokens: 0, outputTokens: 0 });
+    // (1 + 2999) / 3 characters per token; output at the cap.
+    expect(rows[0]).toMatchObject({
+      inputTokens: 1000,
+      outputTokens: MAX_OUTPUT_TOKENS,
+    });
+  });
+
+  it('books an estimate when the call is aborted after it started', async () => {
+    const controller = new AbortController();
+    const aborted = new BudgetedLlm(
+      {
+        ...inner,
+        streamArray: () =>
+          llmStream(
+            (async function* () {
+              yield 1 as never;
+              controller.abort();
+              throw new DOMException('aborted', 'AbortError');
+            })(),
+            async () => ({ inputTokens: 0, outputTokens: 0 }),
+          ),
+      },
+      db,
+      10,
+      now,
+    );
+    const stream = aborted.streamArray({
+      ...arrayRequest,
+      signal: controller.signal,
+    });
+    await expect(async () => {
+      for await (const _ of stream.elements);
+    }).rejects.toThrow('aborted');
+    const rows = await db.select().from(llmCalls);
+    expect(rows).toHaveLength(1);
+    expect(Number(rows[0].costUsd)).toBeGreaterThan(0);
+  });
+
+  it('records nothing when a stream fails before its first element', async () => {
+    const failing = new BudgetedLlm(
+      {
+        ...inner,
+        streamArray: () =>
+          llmStream(
+            {
+              [Symbol.asyncIterator]: () => ({
+                next: () => Promise.reject(new Error('overloaded')),
+              }),
+            },
+            async () => ({ inputTokens: 0, outputTokens: 0 }),
+          ),
+      },
+      db,
+      10,
+      now,
+    );
+    const stream = failing.streamArray(arrayRequest);
+    await expect(async () => {
+      for await (const _ of stream.elements);
+    }).rejects.toThrow('overloaded');
+    expect(await db.select().from(llmCalls)).toHaveLength(0);
   });
 
   it('refuses a stream over budget on the first pull', async () => {

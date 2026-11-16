@@ -9,6 +9,7 @@ import type {
   LlmResult,
   LlmStream,
 } from './llm.js';
+import { MAX_OUTPUT_TOKENS } from './llm.js';
 import { costUsd } from './prices.js';
 
 export class LlmBudgetExhaustedError extends Error {
@@ -19,6 +20,14 @@ export class LlmBudgetExhaustedError extends Error {
 }
 
 type Usage = LlmResult<unknown>['usage'];
+
+/** What a started call that reported nothing may have cost: about 3 characters per token in, the cap out. */
+function worstCase(request: LlmArrayRequest<unknown>): Usage {
+  return {
+    inputTokens: Math.ceil((request.system.length + request.prompt.length) / 3),
+    outputTokens: MAX_OUTPUT_TOKENS,
+  };
+}
 
 /** Bogota is UTC-5 all year (no DST): its month starts at 05:00 UTC on the 1st. */
 function bogotaMonthBounds(now: Date): [Date, Date] {
@@ -66,17 +75,27 @@ export class BudgetedLlm implements Llm {
         throw error;
       }
       const stream = inner.streamArray(request);
+      let completed = false;
       let failed = false;
+      let started = false;
       try {
-        yield* stream.elements;
+        for await (const element of stream.elements) {
+          started = true;
+          yield element;
+        }
+        completed = true;
       } catch (error) {
         failed = true;
         throw error;
       } finally {
-        // Reaches here on completion, error and early stop (return() unwinds yield*).
+        // Reaches here on completion, error and early stop (return() unwinds the loop).
         const used = await stream.usage;
-        if (!failed || used.inputTokens + used.outputTokens > 0)
-          await record(used);
+        const reported = used.inputTokens + used.outputTokens > 0;
+        // Abandoning a call must never be cheaper on the ledger than finishing it.
+        // A failure before the first element is not billed, so it books nothing.
+        const abandoned = started || !failed || request.signal?.aborted;
+        if (completed || reported) await record(used);
+        else if (abandoned) await record(worstCase(request));
         settle(used);
       }
     }
