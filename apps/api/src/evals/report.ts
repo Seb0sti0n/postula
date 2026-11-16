@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseJsonFile } from '../common/parse-json.js';
 import { K, type ConfigScore } from './metrics.js';
 
 export const GATE_TOLERANCE = 0.02;
@@ -14,17 +15,7 @@ export type Baseline = z.infer<typeof BaselineSchema>;
 
 /** Parses baseline.json text; throws naming `file` when it is malformed or has the wrong shape. */
 export function parseBaseline(text: string, file: string): Baseline {
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    throw new Error(`${file} is not valid JSON; fix or regenerate it`);
-  }
-  const parsed = BaselineSchema.safeParse(json);
-  if (!parsed.success) {
-    throw new Error(`${file} is not a valid baseline: ${parsed.error.message}`);
-  }
-  return parsed.data;
+  return parseJsonFile(text, file, BaselineSchema, 'baseline');
 }
 
 /** Failure messages; empty when the baseline config has not got worse on the snapshot `frozenAt`. */

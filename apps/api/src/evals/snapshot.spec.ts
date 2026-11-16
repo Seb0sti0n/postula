@@ -121,4 +121,22 @@ describe('snapshot', () => {
     const ids = (await db.select().from(processes)).map((r) => r.id);
     expect(ids).toEqual(['A1']);
   });
+
+  it.each([
+    ['malformed JSON', '{nope'],
+    ['an invalid frozenAt', JSON.stringify({ frozenAt: 'ayer', count: 1 })],
+    [
+      'a negative count',
+      JSON.stringify({ frozenAt: now.toISOString(), count: -1 }),
+    ],
+    [
+      'a fractional count',
+      JSON.stringify({ frozenAt: now.toISOString(), count: 1.5 }),
+    ],
+  ])('load throws naming meta.json for %s', async (_, text) => {
+    await db.insert(processes).values(seed('A1'));
+    await freezeSnapshot(db, dir, now);
+    writeFileSync(join(dir, 'meta.json'), text);
+    await expect(loadSnapshot(db, dir)).rejects.toThrow(/meta\.json/);
+  });
 });

@@ -1,8 +1,11 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { writeAtomic } from '../common/atomic-write.js';
+import { truncate } from '../common/truncate.js';
 import { config } from '../config.js';
+import { assertSeparateTestDb } from '../db/test-db-guard.js';
 import type { Db } from '../db/db.module.js';
 import * as schema from '../db/schema.js';
 import { OllamaEmbedder } from '../embeddings/embedder.js';
@@ -18,8 +21,8 @@ import {
   loadProfiles,
   poolFor,
   qrelsJson,
+  readQrels,
   type EvalProfile,
-  type Qrels,
 } from '../evals/judge.js';
 import {
   hasOwnerAnswers,
@@ -58,8 +61,7 @@ import {
 import { ProcessesRepository } from '../processes/processes.repository.js';
 
 // `pnpm eval <command>`: matching evaluation tools. Runs without starting Nest.
-// Compiled to dist/cli/eval.js, so apps/api is two levels up.
-const apiDir = join(import.meta.dirname, '..', '..');
+const API_DIR = join(EVALS_DIR, '..');
 const command = process.argv[2];
 const flag = (name: string) => process.argv.includes(name);
 
@@ -67,12 +69,6 @@ const SNAPSHOT_DIR = join(EVALS_DIR, 'snapshot');
 const QRELS_FILE = join(EVALS_DIR, 'qrels.json');
 const REVIEW_FILE = join(EVALS_DIR, 'owner-review.csv');
 const AGREEMENT_FILE = join(EVALS_DIR, 'agreement.json');
-
-function readQrels(): Qrels {
-  return existsSync(QRELS_FILE)
-    ? JSON.parse(readFileSync(QRELS_FILE, 'utf8'))
-    : {};
-}
 
 /** Loads the frozen snapshot into the test database and runs `work` against it. */
 async function withSnapshot(
@@ -84,8 +80,12 @@ async function withSnapshot(
     );
   }
   // The eval replaces every row, so it never touches the development database.
+  assertSeparateTestDb(config.testDatabaseUrl, config.databaseUrl);
+  // shortcut: the eval shares the test database with the test suite; do not run them at the same time. Give the eval its own database if CI runs both in parallel.
   const db = drizzle({ connection: config.testDatabaseUrl, schema });
   try {
+    // A fresh clone's test database has no tables yet.
+    await migrate(db, { migrationsFolder: join(API_DIR, 'drizzle') });
     const { frozenAt, count } = await loadSnapshot(db, SNAPSHOT_DIR);
     console.log(
       `Loaded ${count} processes frozen at ${frozenAt.toISOString()}`,
@@ -118,7 +118,7 @@ async function judge(): Promise<void> {
   }
   const profiles = loadProfiles();
   const ids = profiles.map((p) => p.id);
-  const qrels = readQrels();
+  const qrels = readQrels(QRELS_FILE);
   await withSnapshot(async (db, now) => {
     const matching = matchingFor(db);
     // Shares its recordings with `pnpm eval run`; --estimate never calls the API.
@@ -207,7 +207,7 @@ async function review(): Promise<void> {
   const byId = new Map(profiles.map((p) => [p.id, p]));
   const { pairs, short } = sampleForReview(
     profiles.map((p) => p.id),
-    readQrels(),
+    readQrels(QRELS_FILE),
   );
   for (const note of short) console.warn(`Sample is short: ${note}`);
   if (
@@ -271,7 +271,7 @@ async function run(): Promise<void> {
   if (!existsSync(QRELS_FILE)) {
     throw new Error(`No ${QRELS_FILE}; run \`pnpm eval judge\` first`);
   }
-  const qrels = readQrels();
+  const qrels = readQrels(QRELS_FILE);
   const profiles = loadProfiles();
   await withSnapshot(async (db, now) => {
     // Offline (no --record) a missing recording throws LlmCacheMissError and fails the run.
@@ -316,10 +316,11 @@ try {
   if (command === 'freeze') {
     const db = drizzle({ connection: config.databaseUrl, schema });
     try {
-      const dir = join(apiDir, 'evals', 'snapshot');
-      const { count } = await freezeSnapshot(db, dir, new Date());
-      const kb = statSync(join(dir, 'processes.jsonl.gz')).size / 1024;
-      console.log(`Froze ${count} processes (${kb.toFixed(0)} KB) into ${dir}`);
+      const { count } = await freezeSnapshot(db, SNAPSHOT_DIR, new Date());
+      const kb = statSync(join(SNAPSHOT_DIR, 'processes.jsonl.gz')).size / 1024;
+      console.log(
+        `Froze ${count} processes (${kb.toFixed(0)} KB) into ${SNAPSHOT_DIR}`,
+      );
     } finally {
       await db.$client.end();
     }
@@ -335,6 +336,8 @@ try {
     );
   }
 } catch (error) {
-  console.error(error instanceof Error ? error.message : error);
+  // A failed snapshot insert puts every embedding parameter in the message.
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(truncate(message, 2_000));
   process.exitCode = 1;
 }

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { llmCacheKey } from '../llm/file-cached-llm.js';
 import type { Llm, LlmRequest } from '../llm/llm.js';
 import type { MatchingService } from '../matching/matching.service.js';
@@ -10,6 +13,7 @@ import {
   judgePool,
   poolFor,
   qrelsJson,
+  readQrels,
   type EvalProfile,
   type Qrels,
 } from './judge.js';
@@ -284,5 +288,34 @@ describe('qrelsJson', () => {
     const parsed = JSON.parse(qrelsJson(['b', 'a'], qrels));
     expect(Object.keys(parsed)).toEqual(['b', 'a']);
     expect(Object.keys(parsed.a)).toEqual(['x', 'y']);
+  });
+});
+
+describe('readQrels', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'qrels-'));
+  const file = join(dir, 'qrels.json');
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('is empty when the file does not exist', () => {
+    expect(readQrels(join(dir, 'missing.json'))).toEqual({});
+  });
+
+  it('reads valid labels', () => {
+    const qrels = { p: { x: { relevant: true, rationale: 'Sí.' } } };
+    writeFileSync(file, JSON.stringify(qrels));
+    expect(readQrels(file)).toEqual(qrels);
+  });
+
+  it.each([
+    ['malformed JSON', '{nope'],
+    ['a string label', JSON.stringify({ p: { x: 'yes' } })],
+    [
+      'a non-boolean relevant',
+      JSON.stringify({ p: { x: { relevant: 'sí', rationale: 'r' } } }),
+    ],
+    ['a profile that is not an object', JSON.stringify({ p: [] })],
+  ])('throws naming the file for %s', (_, text) => {
+    writeFileSync(file, text);
+    expect(() => readQrels(file)).toThrow(/qrels\.json/);
   });
 });

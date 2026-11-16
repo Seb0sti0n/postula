@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { parseJsonFile } from '../common/parse-json.js';
 import { llmCacheKey } from '../llm/file-cached-llm.js';
 import type { Llm, LlmRequest, LlmResult } from '../llm/llm.js';
 import { costUsd } from '../llm/prices.js';
@@ -14,11 +15,26 @@ import type { ProcessRecord } from '../processes/processes.repository.js';
 import { K } from './metrics.js';
 
 export type EvalProfile = CompanyProfile & { id: string; name: string };
+const QrelsSchema = z.record(
+  z.string(),
+  z.record(
+    z.string(),
+    z.object({ relevant: z.boolean(), rationale: z.string() }),
+  ),
+);
 /** Profile id → process id → the judge's label. */
-export type Qrels = Record<
-  string,
-  Record<string, { relevant: boolean; rationale: string }>
->;
+export type Qrels = z.infer<typeof QrelsSchema>;
+
+/** qrels.json, or no labels when it does not exist yet; throws naming the file when it is malformed. */
+export function readQrels(file: string): Qrels {
+  if (!existsSync(file)) return {};
+  return parseJsonFile(
+    readFileSync(file, 'utf8'),
+    file,
+    QrelsSchema,
+    'qrels file',
+  );
+}
 
 type TokenUsage = LlmResult<unknown>['usage'];
 
