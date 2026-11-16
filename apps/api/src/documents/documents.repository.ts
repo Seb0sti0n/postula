@@ -66,6 +66,41 @@ export class DocumentsRepository {
       });
   }
 
+  /** Stores an upload's row; returns it with `created` false when this client already uploaded the same file. */
+  async addUpload(
+    row: Pick<
+      DocumentRow,
+      'id' | 'portfolioId' | 'name' | 'sizeBytes' | 'clientId'
+    >,
+  ): Promise<{ row: DocumentRow; created: boolean }> {
+    const [inserted] = await this.db
+      .insert(documents)
+      .values({
+        ...row,
+        extension: 'pdf',
+        uploadedAt: new Date(),
+        url: null,
+        source: 'upload',
+        status: 'pending',
+      })
+      .onConflictDoNothing()
+      .returning();
+    if (inserted) return { row: inserted, created: true };
+    const [existing] = await this.db
+      .select()
+      .from(documents)
+      .where(eq(documents.id, row.id));
+    return { row: existing!, created: false };
+  }
+
+  async findById(id: string): Promise<DocumentRow | null> {
+    const [row] = await this.db
+      .select()
+      .from(documents)
+      .where(eq(documents.id, id));
+    return row ?? null;
+  }
+
   async listingState(
     portfolioId: string,
   ): Promise<{ listedAt: Date | null; failedAt: Date | null }> {

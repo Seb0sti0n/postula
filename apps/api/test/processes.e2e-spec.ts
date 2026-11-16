@@ -1,10 +1,14 @@
+import { readFileSync } from 'node:fs';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { DB, type Db } from '../src/db/db.module.js';
 import { documentListings, documents, processes } from '../src/db/schema.js';
+import { DocumentFetchService } from '../src/documents/document-fetch.service.js';
+import { DocumentsRepository } from '../src/documents/documents.repository.js';
 import { DOCUMENT_FETCHER } from '../src/documents/documents.module.js';
 import { SecopDocumentsClient } from '../src/documents/secop-documents.client.js';
 import { EMBEDDER } from '../src/embeddings/embedder.js';
@@ -38,6 +42,9 @@ describe('GET /api/processes/:id (e2e)', () => {
       .useValue({ list })
       .overrideProvider(DOCUMENT_FETCHER)
       .useValue({ schedule })
+      // The fixture PDF has little text, so lower the "scanned" threshold.
+      .overrideProvider(DocumentFetchService)
+      .useValue(new DocumentFetchService(new DocumentsRepository(db), fetch, 1))
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app, { trustProxy: false });
@@ -140,5 +147,86 @@ describe('GET /api/processes/:id (e2e)', () => {
       .get('/api/processes/p1')
       .expect(200);
     expect(res.body.chat).toBe('no-llm');
+  });
+
+  describe('POST /api/processes/:id/documents', () => {
+    const A = '11111111-1111-1111-1111-111111111111';
+    const B = '22222222-2222-2222-2222-222222222222';
+    const fixture = (name: string) =>
+      readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
+    const upload = (buf: Buffer, clientId: string | null = A, id = 'p1') =>
+      request(app.getHttpServer())
+        .post(
+          `/api/processes/${id}/documents${clientId ? `?clientId=${clientId}` : ''}`,
+        )
+        .attach('file', buf, 'pliego.pdf');
+
+    it('an uploaded PDF is parsed and listed for that client only', async () => {
+      const res = await upload(fixture('two-pages.pdf')).expect(201);
+      expect(res.body).toMatchObject({
+        name: 'pliego.pdf',
+        extension: 'pdf',
+        source: 'upload',
+        status: 'parsed',
+        url: null,
+      });
+      expect(res.body.id).toMatch(new RegExp(`^upload:[0-9a-f]{64}:${A}$`));
+      const mine = await request(app.getHttpServer())
+        .get(`/api/processes/p1?clientId=${A}`)
+        .expect(200);
+      expect(mine.body.documents.map((d: { id: string }) => d.id)).toContain(
+        res.body.id,
+      );
+      for (const url of [
+        '/api/processes/p1',
+        `/api/processes/p1?clientId=${B}`,
+      ]) {
+        const other = await request(app.getHttpServer()).get(url).expect(200);
+        expect(
+          other.body.documents.map((d: { id: string }) => d.id),
+        ).not.toContain(res.body.id);
+      }
+    });
+
+    it('a non-PDF upload is 400', async () => {
+      const res = await upload(Buffer.from('<html>no</html>')).expect(400);
+      expect(res.body.message).toBe('Sube un archivo PDF');
+    });
+
+    it('a request without a file is 400', async () => {
+      const res = await request(app.getHttpServer())
+        .post(`/api/processes/p1/documents?clientId=${A}`)
+        .expect(400);
+      expect(res.body.message).toBe('Sube un archivo PDF');
+    });
+
+    it('a 21 MB upload is 413', async () => {
+      const big = Buffer.concat([
+        Buffer.from('%PDF-'),
+        Buffer.alloc(21 * 1024 * 1024),
+      ]);
+      const res = await upload(big).expect(413);
+      expect(res.body.message).toBe('El archivo supera 20 MB');
+    });
+
+    it('an upload without clientId is 400', async () => {
+      const res = await upload(fixture('two-pages.pdf'), null).expect(400);
+      expect(res.body.message).toBe('Falta el identificador del navegador');
+    });
+
+    it('an upload to an unknown process is 404', async () => {
+      await upload(fixture('two-pages.pdf'), A, 'nope').expect(404);
+    });
+
+    it('the same file twice is one document', async () => {
+      const first = await upload(fixture('two-pages.pdf')).expect(201);
+      const second = await upload(fixture('two-pages.pdf')).expect(201);
+      expect(second.body.id).toBe(first.body.id);
+      const rows = await db
+        .select()
+        .from(documents)
+        .where(eq(documents.source, 'upload'));
+      expect(rows).toHaveLength(1);
+    });
   });
 });
