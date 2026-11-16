@@ -41,10 +41,10 @@ import { runEval } from '../evals/runner.js';
 import {
   baselineFrom,
   checkGate,
+  parseBaseline,
   parseRunArgs,
   renderMarkdown,
   renderTable,
-  type Baseline,
 } from '../evals/report.js';
 import { K, type EvalConfig } from '../evals/metrics.js';
 import { freezeSnapshot, loadSnapshot } from '../evals/snapshot.js';
@@ -279,7 +279,10 @@ async function run(): Promise<void> {
       );
       return;
     }
-    const baseline: Baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8'));
+    const baseline = parseBaseline(
+      readFileSync(BASELINE_FILE, 'utf8'),
+      BASELINE_FILE,
+    );
     const failures = checkGate(scores, baseline);
     for (const f of failures) console.error(`REGRESSION: ${f}`);
     if (failures.length > 0) process.exitCode = 1;

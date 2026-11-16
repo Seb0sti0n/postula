@@ -10,7 +10,8 @@ export type EvalConfig = {
 export type ConfigScore = {
   name: string;
   precision: number;
-  recall: number;
+  /** Null when no profile has a relevant process. */
+  recall: number | null;
   unjudged: number;
 };
 

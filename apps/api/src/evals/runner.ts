@@ -26,7 +26,7 @@ export async function runEval(
       const relevant = new Set(
         Object.keys(labels).filter((id) => labels[id].relevant),
       );
-      const ranked = await config.run(profile, now);
+      const ranked = [...new Set(await config.run(profile, now))];
       precisions.push(precisionAtK(ranked, relevant));
       const recall = recallAtK(ranked, relevant);
       if (recall !== null) recalls.push(recall);
@@ -35,7 +35,7 @@ export async function runEval(
     scores.push({
       name: config.name,
       precision: mean(precisions),
-      recall: mean(recalls),
+      recall: recalls.length === 0 ? null : mean(recalls),
       unjudged,
     });
   }

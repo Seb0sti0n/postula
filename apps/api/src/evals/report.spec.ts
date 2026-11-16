@@ -1,6 +1,7 @@
 import {
   baselineFrom,
   checkGate,
+  parseBaseline,
   parseRunArgs,
   renderMarkdown,
   renderTable,
@@ -35,6 +36,41 @@ describe('checkGate', () => {
   });
   it('fails when the baseline config was not run', () => {
     expect(checkGate([scores[0]], baseline)).toHaveLength(1);
+  });
+});
+
+describe('gate with bad inputs', () => {
+  it('fails when the score has no recall', () => {
+    const s = [{ ...scores[1], recall: null }];
+    expect(checkGate(s, baseline)[0]).toMatch(/recall/);
+  });
+  it('refuses to baseline a null recall', () => {
+    expect(() =>
+      baselineFrom({ ...scores[1], recall: null }, new Date(baseline.frozenAt)),
+    ).toThrow(/recall/);
+  });
+  it('renders null recall as a dash', () => {
+    const s = [{ ...scores[1], recall: null }];
+    expect(renderTable(s)).toContain('—');
+    expect(renderMarkdown(s)).toContain('| — |');
+  });
+});
+
+describe('parseBaseline', () => {
+  it('accepts a valid baseline', () => {
+    expect(parseBaseline(JSON.stringify(baseline), 'baseline.json')).toEqual(
+      baseline,
+    );
+  });
+  it.each([
+    ['malformed JSON', '{nope'],
+    ['a missing field', JSON.stringify({ ...baseline, recall: undefined })],
+    ['a string number', JSON.stringify({ ...baseline, recall: '0.7' })],
+    ['a value above 1', JSON.stringify({ ...baseline, precision: 1.5 })],
+  ])('throws naming the file for %s', (_, text) => {
+    expect(() => parseBaseline(text, 'baseline.json')).toThrow(
+      /baseline\.json/,
+    );
   });
 });
 

@@ -42,4 +42,18 @@ describe('runEval', () => {
     const [s] = await runEval([fake(ids)], profiles, qrels, now);
     expect(s.unjudged).toBe(0 + 1 + 1);
   });
+  it('ignores duplicate ids', async () => {
+    const [s] = await runEval(
+      [fake({ p1: ['a', 'a', 'a'], p2: ['c', 'c'], p3: [] })],
+      profiles,
+      qrels,
+      now,
+    );
+    expect(s.precision).toBeCloseTo((1 + 1 + 0) / 3);
+    expect(s.recall).toBeCloseTo((1 + 0.5) / 2);
+  });
+  it('reports null recall when no profile has relevant processes', async () => {
+    const [s] = await runEval([fake(ids)], [profile('p3')], qrels, now);
+    expect(s.recall).toBeNull();
+  });
 });

@@ -1,24 +1,48 @@
+import { z } from 'zod';
 import { K, type ConfigScore } from './metrics.js';
 
 export const GATE_TOLERANCE = 0.02;
 
-export type Baseline = {
-  config: string;
-  precision: number;
-  recall: number;
-  frozenAt: string;
-};
+const unit = z.number().finite().min(0).max(1);
+const BaselineSchema = z.object({
+  config: z.string(),
+  precision: unit,
+  recall: unit,
+  frozenAt: z.string(),
+});
+export type Baseline = z.infer<typeof BaselineSchema>;
+
+/** Parses baseline.json text; throws naming `file` when it is malformed or has the wrong shape. */
+export function parseBaseline(text: string, file: string): Baseline {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new Error(`${file} is not valid JSON; fix or regenerate it`);
+  }
+  const parsed = BaselineSchema.safeParse(json);
+  if (!parsed.success) {
+    throw new Error(`${file} is not a valid baseline: ${parsed.error.message}`);
+  }
+  return parsed.data;
+}
 
 /** Failure messages; empty when the baseline config has not got worse. */
 export function checkGate(scores: ConfigScore[], baseline: Baseline): string[] {
   const score = scores.find((s) => s.name === baseline.config);
   if (!score) return [`baseline config "${baseline.config}" was not run`];
+  if (score.recall === null) {
+    return [
+      `${baseline.config} has no recall (no profile has a relevant process in qrels.json); cannot gate`,
+    ];
+  }
+  const got = { precision: score.precision, recall: score.recall };
   const failures: string[] = [];
   for (const metric of ['precision', 'recall'] as const) {
     // 1e-9 absorbs float error so exactly 0.02 below still passes.
-    if (baseline[metric] - score[metric] > GATE_TOLERANCE + 1e-9) {
+    if (baseline[metric] - got[metric] > GATE_TOLERANCE + 1e-9) {
       failures.push(
-        `${baseline.config} ${metric} ${score[metric].toFixed(3)} is more than ${GATE_TOLERANCE} below baseline ${baseline[metric].toFixed(3)}`,
+        `${baseline.config} ${metric} ${got[metric].toFixed(3)} is more than ${GATE_TOLERANCE} below baseline ${baseline[metric].toFixed(3)}`,
       );
     }
   }
@@ -26,6 +50,11 @@ export function checkGate(scores: ConfigScore[], baseline: Baseline): string[] {
 }
 
 export function baselineFrom(score: ConfigScore, frozenAt: Date): Baseline {
+  if (score.recall === null) {
+    throw new Error(
+      `${score.name} has no recall (no profile has a relevant process in qrels.json); refusing to write a baseline`,
+    );
+  }
   return {
     config: score.name,
     precision: score.precision,
@@ -52,10 +81,13 @@ export function parseRunArgs(args: string[], configNames: string[]) {
 const RECALL_NOTE =
   'Recall is pooled recall: the share of the relevant processes that some method surfaced and the judge confirmed.';
 
+const recallText = (s: ConfigScore) =>
+  s.recall === null ? '—' : s.recall.toFixed(3);
+
 export function renderTable(scores: ConfigScore[]): string {
   const rows = scores.map(
     (s) =>
-      `${s.name.padEnd(12)}${s.precision.toFixed(3).padEnd(14)}${s.recall.toFixed(3).padEnd(16)}${s.unjudged}`,
+      `${s.name.padEnd(12)}${s.precision.toFixed(3).padEnd(14)}${recallText(s).padEnd(16)}${s.unjudged}`,
   );
   return [
     `${'config'.padEnd(12)}${`precision@${K}`.padEnd(14)}${`pooled recall@${K}`.padEnd(16)}unjudged`,
@@ -70,7 +102,7 @@ export function renderMarkdown(scores: ConfigScore[]): string {
     '| --- | --- | --- | --- |',
     ...scores.map(
       (s) =>
-        `| ${s.name} | ${s.precision.toFixed(3)} | ${s.recall.toFixed(3)} | ${s.unjudged} |`,
+        `| ${s.name} | ${s.precision.toFixed(3)} | ${recallText(s)} | ${s.unjudged} |`,
     ),
     '',
     RECALL_NOTE,
