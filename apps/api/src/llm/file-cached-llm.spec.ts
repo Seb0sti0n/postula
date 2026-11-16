@@ -1,0 +1,80 @@
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { z } from 'zod';
+import { FileCachedLlm, LlmCacheMissError } from './file-cached-llm.js';
+import type { Llm, LlmRequest } from './llm.js';
+
+const schema = z.object({ answer: z.string() });
+const request: LlmRequest<{ answer: string }> = {
+  model: 'm',
+  system: 's',
+  prompt: 'p',
+  schema,
+  schemaName: 'Answer',
+};
+
+describe('FileCachedLlm', () => {
+  let dir: string;
+  let inner: Llm & { generateObject: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'llm-cache-'));
+    inner = {
+      generateObject: vi.fn().mockResolvedValue({
+        object: { answer: 'yes' },
+        usage: { inputTokens: 7, outputTokens: 3 },
+      }),
+    };
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('calls the inner LLM once and replays the answer', async () => {
+    const llm = new FileCachedLlm(inner, dir);
+    const first = await llm.generateObject(request);
+    const second = await llm.generateObject(request);
+    expect(second.object).toEqual(first.object);
+    expect(inner.generateObject).toHaveBeenCalledTimes(1);
+  });
+
+  it('a different prompt, model or system is a different entry', async () => {
+    const llm = new FileCachedLlm(inner, dir);
+    await llm.generateObject(request);
+    await llm.generateObject({ ...request, prompt: 'other' });
+    await llm.generateObject({ ...request, model: 'other' });
+    await llm.generateObject({ ...request, system: 'other' });
+    expect(inner.generateObject).toHaveBeenCalledTimes(4);
+    expect(readdirSync(dir)).toHaveLength(4);
+  });
+
+  it('returns the recorded usage on a hit', async () => {
+    await new FileCachedLlm(inner, dir).generateObject(request);
+    const replay = await new FileCachedLlm(null, dir).generateObject(request);
+    expect(replay.usage).toEqual({ inputTokens: 7, outputTokens: 3 });
+  });
+
+  it('offline miss throws LlmCacheMissError naming the record command', async () => {
+    const llm = new FileCachedLlm(null, dir);
+    const error = await llm.generateObject(request).catch((e) => e);
+    expect(error).toBeInstanceOf(LlmCacheMissError);
+    expect(error.message).toContain('pnpm eval judge');
+    expect(error.message).toContain('pnpm eval run --record');
+  });
+
+  it('a recorded answer that no longer fits the schema is a miss', async () => {
+    await new FileCachedLlm(inner, dir).generateObject(request);
+    const [file] = readdirSync(dir);
+    writeFileSync(
+      join(dir, file),
+      JSON.stringify({ object: { answer: 1 }, usage: {} }),
+    );
+    await expect(
+      new FileCachedLlm(null, dir).generateObject(request),
+    ).rejects.toBeInstanceOf(LlmCacheMissError);
+    await new FileCachedLlm(inner, dir).generateObject(request);
+    expect(inner.generateObject).toHaveBeenCalledTimes(2);
+    await expect(
+      new FileCachedLlm(null, dir).generateObject(request),
+    ).resolves.toMatchObject({ object: { answer: 'yes' } });
+  });
+});

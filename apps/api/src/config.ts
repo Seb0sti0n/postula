@@ -7,6 +7,9 @@ export type Config = {
   readonly testDatabaseUrl: string;
   socrataAppToken: string | null;
   ollamaUrl: string;
+  anthropicApiKey: string | null;
+  rerankModel: string;
+  judgeModel: string;
   syncCron: string;
 };
 
@@ -24,6 +27,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     socrataAppToken: env.SOCRATA_APP_TOKEN || null,
     ollamaUrl: env.OLLAMA_URL || 'http://localhost:11434',
+    anthropicApiKey: env.ANTHROPIC_API_KEY || null,
+    rerankModel: env.RERANK_MODEL || 'claude-haiku-5-5',
+    judgeModel: env.JUDGE_MODEL || 'claude-opus-5-5',
     syncCron: env.SYNC_CRON || '0 5 * * *',
   };
 }
