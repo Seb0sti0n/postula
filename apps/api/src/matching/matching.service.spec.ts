@@ -1,12 +1,17 @@
 import { Logger } from '@nestjs/common';
+import { eq } from 'drizzle-orm';
 import { openTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
-import { processes } from '../db/schema.js';
+import { matchCache, processes } from '../db/schema.js';
+import { LlmBudgetExhaustedError } from '../llm/budgeted-llm.js';
 import { LlmCacheMissError } from '../llm/file-cached-llm.js';
 import type { Llm } from '../llm/llm.js';
 import type { Embedder } from '../embeddings/embedder.js';
 import { ProcessesRepository } from '../processes/processes.repository.js';
 import type { CompanyProfile } from './profile.js';
+import { MatchCache } from './match-cache.js';
+import type { MatchEvent } from './match-events.js';
+import { LlmQuota } from './llm-quota.js';
 import { MatchingService } from './matching.service.js';
 
 const NOW = new Date('2026-11-30T00:00:00Z');
@@ -52,6 +57,7 @@ describe('MatchingService', () => {
   afterEach(() => vi.restoreAllMocks());
   beforeEach(async () => {
     await db.delete(processes);
+    await db.delete(matchCache);
     embed = vi.fn(async () => [unit(0)]);
     service = new MatchingService(repo, { embed } as Embedder, null);
   });
@@ -302,6 +308,260 @@ describe('MatchingService', () => {
         await expect(
           withLlm(llm).match(profile, { now: NOW, expand: true }),
         ).rejects.toThrow(LlmCacheMissError);
+      });
+    });
+  });
+  describe('matchStream', () => {
+    const drain = async (events: AsyncIterable<MatchEvent>) => {
+      const out: MatchEvent[] = [];
+      for await (const e of events) out.push(e);
+      return out;
+    };
+    const stream = (elements: () => AsyncIterable<unknown>) =>
+      vi.fn(() => ({
+        elements: elements(),
+        usage: Promise.resolve({ inputTokens: 0, outputTokens: 0 }),
+      }));
+    const failing = (error: Error) =>
+      stream(() => ({
+        [Symbol.asyncIterator]: () => ({ next: () => Promise.reject(error) }),
+      }));
+    const answering = (...matches: { id: string; reason: string }[]) =>
+      stream(async function* () {
+        yield* matches;
+      });
+    const llmWith = (streamArray: ReturnType<typeof stream>) =>
+      ({ generateObject: vi.fn(), streamArray }) as unknown as Llm;
+    const take = vi.fn((allow = true) => allow);
+    const quotaTaking = (allow: boolean) =>
+      ({ tryTake: () => take(allow) }) as unknown as LlmQuota;
+    const make = (llm: Llm | null, quota?: LlmQuota, cache?: MatchCache) =>
+      new MatchingService(repo, { embed } as Embedder, llm, cache, quota);
+    const types = (events: MatchEvent[]) => events.map((e) => e.type);
+
+    beforeEach(async () => {
+      take.mockClear();
+      await seed('one', 'zorgblat');
+      await seed('two', 'zorgblat zorgblat desarrollo de software');
+    });
+
+    it('matchStream emits candidates, then matches, then done', async () => {
+      const llm = llmWith(
+        answering(
+          { id: 'one', reason: 'Primero.' },
+          { id: 'two', reason: 'b' },
+        ),
+      );
+      const events = await drain(make(llm).matchStream(profile, { now: NOW }));
+      expect(types(events)).toEqual(['candidates', 'match', 'match', 'done']);
+      const retrieved = await service.retrieve(profile, { now: NOW });
+      expect(
+        (events[0] as { processes: { id: string }[] }).processes.map(
+          (p) => p.id,
+        ),
+      ).toEqual(ids(retrieved));
+      expect(events[1]).toEqual({
+        type: 'match',
+        id: 'one',
+        reason: 'Primero.',
+      });
+      expect(events[3]).toEqual({ type: 'done', degraded: false });
+    });
+
+    it('the first match is emitted before the LLM finishes', async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const llm = llmWith(
+        stream(async function* () {
+          yield { id: 'one', reason: 'a' };
+          await gate;
+          yield { id: 'two', reason: 'b' };
+        }),
+      );
+      const it = make(llm)
+        .matchStream(profile, { now: NOW })
+        [Symbol.asyncIterator]();
+      expect((await it.next()).value.type).toBe('candidates');
+      expect((await it.next()).value).toMatchObject({ id: 'one' });
+      release();
+      expect((await it.next()).value).toMatchObject({ id: 'two' });
+      expect((await it.next()).value).toMatchObject({ type: 'done' });
+    });
+
+    it('no LLM gives done degraded no-llm', async () => {
+      const events = await drain(make(null).matchStream(profile, { now: NOW }));
+      expect(events.at(-1)).toEqual({
+        type: 'done',
+        degraded: true,
+        cause: 'no-llm',
+      });
+      expect(types(events)).toEqual(['candidates', 'done']);
+    });
+
+    it('quota refused gives rate-limit and makes no LLM call', async () => {
+      const streamArray = answering();
+      const events = await drain(
+        make(llmWith(streamArray), quotaTaking(false)).matchStream(profile, {
+          now: NOW,
+          clientKey: '1.2.3.4',
+        }),
+      );
+      expect(events.at(-1)).toEqual({
+        type: 'done',
+        degraded: true,
+        cause: 'rate-limit',
+      });
+      expect(streamArray).not.toHaveBeenCalled();
+    });
+
+    it('budget exhausted gives budget', async () => {
+      const llm = llmWith(failing(new LlmBudgetExhaustedError()));
+      const events = await drain(make(llm).matchStream(profile, { now: NOW }));
+      expect(types(events)).toEqual(['candidates', 'done']);
+      expect(events[1]).toEqual({
+        type: 'done',
+        degraded: true,
+        cause: 'budget',
+      });
+    });
+
+    it('a budget refusal in expansion still emits candidates, then done budget, with no re-rank call', async () => {
+      const streamArray = answering();
+      const llm = {
+        generateObject: vi.fn(async () => {
+          throw new LlmBudgetExhaustedError();
+        }),
+        streamArray,
+      } as unknown as Llm;
+      const events = await drain(
+        make(llm).matchStream(profile, { now: NOW, expand: true }),
+      );
+      expect(types(events)).toEqual(['candidates', 'done']);
+      expect(events[1]).toEqual({
+        type: 'done',
+        degraded: true,
+        cause: 'budget',
+      });
+      expect(streamArray).not.toHaveBeenCalled();
+    });
+
+    it('an LLM error after two matches keeps them and ends degraded error', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+      const llm = llmWith(
+        stream(async function* () {
+          yield { id: 'one', reason: 'a' };
+          yield { id: 'two', reason: 'b' };
+          throw new Error('boom');
+        }),
+      );
+      const events = await drain(make(llm).matchStream(profile, { now: NOW }));
+      expect(types(events)).toEqual(['candidates', 'match', 'match', 'done']);
+      expect(events[3]).toEqual({
+        type: 'done',
+        degraded: true,
+        cause: 'error',
+      });
+    });
+
+    it('a cache miss is rethrown', async () => {
+      const llm = llmWith(
+        failing(new LlmCacheMissError({ model: 'm', schemaName: 's' })),
+      );
+      await expect(
+        drain(make(llm).matchStream(profile, { now: NOW })),
+      ).rejects.toThrow(LlmCacheMissError);
+    });
+
+    it('a second identical search the same day is served from the cache without an LLM call and without taking quota', async () => {
+      const streamArray = answering({ id: 'one', reason: 'a' });
+      const quota = quotaTaking(true);
+      const svc = make(llmWith(streamArray), quota, new MatchCache(db));
+      const first = await drain(
+        svc.matchStream(profile, { now: NOW, clientKey: 'k' }),
+      );
+      const second = await drain(
+        svc.matchStream(profile, { now: NOW, clientKey: 'k' }),
+      );
+      expect(second).toEqual(first);
+      expect(streamArray).toHaveBeenCalledTimes(1);
+      expect(take).toHaveBeenCalledTimes(1);
+    });
+
+    it('a degraded result is not cached', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
+      const cache = new MatchCache(db);
+      const broken = llmWith(failing(new Error('boom')));
+      await drain(
+        make(broken, undefined, cache).matchStream(profile, { now: NOW }),
+      );
+      expect(await db.select().from(matchCache)).toHaveLength(0);
+    });
+
+    it('a cached match whose process closed is not emitted', async () => {
+      const cache = new MatchCache(db);
+      const llm = llmWith(
+        answering({ id: 'one', reason: 'a' }, { id: 'two', reason: 'b' }),
+      );
+      const svc = make(llm, undefined, cache);
+      await drain(svc.matchStream(profile, { now: NOW }));
+      await db
+        .update(processes)
+        .set({ isOpen: false })
+        .where(eq(processes.id, 'one'));
+      const events = await drain(svc.matchStream(profile, { now: NOW }));
+      expect(
+        events
+          .filter((e) => e.type === 'match')
+          .map((e) => (e as { id: string }).id),
+      ).toEqual(['two']);
+    });
+
+    it('abort stops pulling from the LLM', async () => {
+      const inner = {
+        return: vi.fn(async () => ({ done: true, value: undefined })),
+      };
+      let pulls = 0;
+      const llm = llmWith(
+        vi.fn(() => ({
+          elements: {
+            [Symbol.asyncIterator]: () => ({
+              ...inner,
+              next: () =>
+                ++pulls === 1
+                  ? Promise.resolve({
+                      done: false,
+                      value: { id: 'one', reason: 'a' },
+                    })
+                  : new Promise(() => {}),
+            }),
+          },
+          usage: Promise.resolve({ inputTokens: 0, outputTokens: 0 }),
+        })) as unknown as ReturnType<typeof stream>,
+      );
+      const controller = new AbortController();
+      const seen: MatchEvent[] = [];
+      for await (const e of make(llm).matchStream(profile, {
+        now: NOW,
+        signal: controller.signal,
+      })) {
+        seen.push(e);
+        if (e.type === 'match') controller.abort();
+      }
+      expect(types(seen)).toEqual(['candidates', 'match']);
+      expect(pulls).toBe(2);
+      expect(inner.return).toHaveBeenCalled();
+    });
+
+    it('match collects matchStream', async () => {
+      const llm = llmWith(answering({ id: 'two', reason: 'Segundo.' }));
+      const out = await make(llm).match(profile, { now: NOW });
+      expect(out.matches.map((m) => [m.process.id, m.reason])).toEqual([
+        ['two', 'Segundo.'],
+      ]);
+      const budget = llmWith(failing(new LlmBudgetExhaustedError()));
+      expect(await make(budget).match(profile, { now: NOW })).toMatchObject({
+        degraded: true,
+        cause: 'budget',
       });
     });
   });

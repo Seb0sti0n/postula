@@ -21,6 +21,8 @@ export type LlmArrayRequest<T> = {
   prompt: string;
   element: z.ZodType<T>;
   schemaName: string;
+  /** Aborts the call when it fires. */
+  signal?: AbortSignal;
 };
 
 /** `usage` settles once `elements` is consumed, fails or is abandoned; it stays pending while nobody reads `elements`. */
@@ -118,6 +120,7 @@ export class AiSdkLlm implements Llm {
       abortSignal: AbortSignal.any([
         stopped.signal,
         AbortSignal.timeout(this.timeoutMs),
+        ...(request.signal ? [request.signal] : []),
       ]),
       output: Output.array({
         element: request.element,

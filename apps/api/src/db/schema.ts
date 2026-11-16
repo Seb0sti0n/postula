@@ -4,6 +4,7 @@ import {
   boolean,
   customType,
   index,
+  jsonb,
   integer,
   numeric,
   serial,
@@ -75,3 +76,13 @@ export const llmCalls = pgTable(
   },
   (table) => [index('llm_calls_at_idx').on(table.at)],
 );
+
+/** Today's finished re-rank for one search, so repeating it costs no LLM call. */
+export const matchCache = pgTable('match_cache', {
+  /** sha256 of profile, Bogota day, limit and expand flag. */
+  key: text('key').primaryKey(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  matches: jsonb('matches').$type<{ id: string; reason: string }[]>().notNull(),
+});

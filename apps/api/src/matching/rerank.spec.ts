@@ -250,3 +250,40 @@ describe('rerankStream', () => {
     }
   });
 });
+
+describe('rerankStream abort', () => {
+  it('return() before the first pull still stops the underlying call', async () => {
+    const inner = vi.fn(async () => ({
+      done: true as const,
+      value: undefined,
+    }));
+    const llm: Llm = {
+      generateObject() {
+        throw new Error('the re-rank streams');
+      },
+      streamArray: () => ({
+        elements: {
+          [Symbol.asyncIterator]: () => ({
+            next: () => new Promise<never>(() => {}),
+            return: inner,
+          }),
+        },
+        usage: Promise.resolve({ inputTokens: 0, outputTokens: 0 }),
+      }),
+    };
+    const it = rerankStream(llm, 'm', profile, [proc('a')], 15).elements[
+      Symbol.asyncIterator
+    ]();
+    await it.return!();
+    expect(inner).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands the abort signal to the LLM call', async () => {
+    const { llm, calls } = fakeLlm([]);
+    const signal = new AbortController().signal;
+    await collect(
+      rerankStream(llm, 'm', profile, [proc('a')], 15, signal).elements,
+    );
+    expect(calls[0].signal).toBe(signal);
+  });
+});

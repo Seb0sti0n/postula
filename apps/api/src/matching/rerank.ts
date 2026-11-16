@@ -29,6 +29,7 @@ export function rerankStream(
   profile: CompanyProfile,
   candidates: ProcessRecord[],
   limit: number,
+  signal?: AbortSignal,
 ): LlmStream<Match> {
   const stream = llm.streamArray({
     model,
@@ -36,11 +37,15 @@ export function rerankStream(
     prompt: `${profileText(profile)}\n\nCandidate processes:\n\n${candidates.map((c) => processBlock(c, DESCRIPTION_CHARS)).join('\n\n')}\n\nReturn at most ${limit} matches.`,
     element: matchSchema,
     schemaName: 'RerankedMatch',
+    signal,
   });
+  const source = stream.elements[Symbol.asyncIterator]();
   const allowed = new Set(candidates.map((c) => c.id));
   async function* kept() {
     const seen = new Set<string>();
-    for await (const { id, reason } of stream.elements) {
+    for await (const { id, reason } of {
+      [Symbol.asyncIterator]: () => source,
+    }) {
       // Past the limit, drain rather than stop: the answer completes, gets recorded and reports real usage.
       if (seen.size >= limit || !allowed.has(id) || seen.has(id)) continue;
       seen.add(id);
@@ -50,7 +55,14 @@ export function rerankStream(
       };
     }
   }
-  return { elements: kept(), usage: stream.usage };
+  const elements = kept();
+  // return() before the first next() skips kept()'s loop, so close the call here.
+  // Not delegated to kept(): its return() would queue behind a pending pull.
+  elements.return = async (value) => {
+    await source.return?.();
+    return { done: true, value: await value };
+  };
+  return { elements, usage: stream.usage };
 }
 
 /** The whole re-rank, collected. */

@@ -1,0 +1,29 @@
+import { config } from '../config.js';
+import { LlmQuota } from './llm-quota.js';
+
+// 2026-11-16 12:00 in Bogota.
+const noon = new Date('2026-11-16T17:00:00Z');
+
+describe('LlmQuota', () => {
+  const limit = config.llmMatchesPerIpPerDay;
+
+  it('allows the configured number per day', () => {
+    const quota = new LlmQuota();
+    for (let i = 0; i < limit; i++) expect(quota.tryTake('a', noon)).toBe(true);
+    expect(quota.tryTake('a', noon)).toBe(false);
+  });
+
+  it('resets on the next Bogota day', () => {
+    const quota = new LlmQuota();
+    for (let i = 0; i < limit; i++) quota.tryTake('a', noon);
+    // 04:59 UTC is still 23:59 the day before in Bogota; 05:00 UTC is midnight.
+    expect(quota.tryTake('a', new Date('2026-11-17T04:59:00Z'))).toBe(false);
+    expect(quota.tryTake('a', new Date('2026-11-17T05:00:00Z'))).toBe(true);
+  });
+
+  it('keys are independent', () => {
+    const quota = new LlmQuota();
+    for (let i = 0; i < limit; i++) quota.tryTake('a', noon);
+    expect(quota.tryTake('b', noon)).toBe(true);
+  });
+});

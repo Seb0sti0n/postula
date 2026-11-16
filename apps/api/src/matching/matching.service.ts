@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { EMBEDDER, embedText, type Embedder } from '../embeddings/embedder.js';
 import {
   ProcessesRepository,
@@ -7,12 +7,17 @@ import {
   type SearchHit,
 } from '../processes/processes.repository.js';
 import { config } from '../config.js';
+import { bogotaNowFloating } from '../secop/normalize.js';
+import { LlmBudgetExhaustedError } from '../llm/budgeted-llm.js';
 import { LlmCacheMissError } from '../llm/file-cached-llm.js';
 import { LLM, type Llm } from '../llm/llm.js';
 import { expandTerms } from './expand.js';
 import { fuse } from './fusion.js';
+import { LlmQuota } from './llm-quota.js';
+import { MatchCache, matchCacheKey, type CachedMatch } from './match-cache.js';
+import { toView, type DegradedCause, type MatchEvent } from './match-events.js';
 import type { CompanyProfile } from './profile.js';
-import { rerank } from './rerank.js';
+import { rerankStream } from './rerank.js';
 import { embeddingQuery, keywordTerms } from './search-terms.js';
 
 /** How many fused candidates the re-ranker sees. */
@@ -26,7 +31,11 @@ export type MatchResult = {
   degraded: boolean;
   /** Whether the search terms were expanded: null when not requested, false when it failed or there is no LLM; true when expansion ran or needed no call (empty description). */
   expanded: boolean | null;
+  /** Why the result is degraded. */
+  cause?: DegradedCause;
 };
+
+type StreamState = { expanded: boolean | null; candidates: ProcessRecord[] };
 
 @Injectable()
 export class MatchingService {
@@ -36,30 +45,111 @@ export class MatchingService {
     private readonly repository: ProcessesRepository,
     @Inject(EMBEDDER) private readonly embedder: Embedder,
     @Inject(LLM) private readonly llm: Llm | null,
+    // Absent in the eval, which must neither cache nor meter.
+    @Inject(MatchCache) @Optional() private readonly cache?: MatchCache,
+    @Inject(LlmQuota) @Optional() private readonly quota?: LlmQuota,
   ) {}
 
   /**
    * The best `limit` processes for a profile, re-ranked by the LLM with a reason each.
-   * Without an LLM, or when it fails, the first `limit` retrieved with no reasons.
+   * Without an LLM, or when it fails, the matches streamed so far, else the first `limit` retrieved with no reasons.
    */
   async match(
     profile: CompanyProfile,
     options: { now?: Date; limit?: number; expand?: boolean } = {},
   ): Promise<MatchResult> {
+    const { limit = 15 } = options;
+    const state: StreamState = { expanded: null, candidates: [] };
+    const reasons = new Map<string, string>();
+    let done: MatchEvent | undefined;
+    for await (const event of this.run(profile, options, state)) {
+      if (event.type === 'match') reasons.set(event.id, event.reason);
+      if (event.type === 'done') done = event;
+    }
+    const byId = new Map(state.candidates.map((p) => [p.id, p]));
+    const { expanded } = state;
+    if (done?.type === 'done' && done.degraded) {
+      const kept = [...reasons].map(([id, reason]) => ({
+        process: byId.get(id)!,
+        reason,
+      }));
+      return {
+        matches: kept.length
+          ? kept
+          : state.candidates
+              .slice(0, limit)
+              .map((process) => ({ process, reason: null })),
+        degraded: true,
+        cause: done.cause,
+        expanded,
+      };
+    }
+    return {
+      matches: [...reasons].map(([id, reason]) => ({
+        process: byId.get(id)!,
+        reason,
+      })),
+      degraded: false,
+      expanded,
+    };
+  }
+
+  /**
+   * Expansion (when on), retrieval, one `candidates` event, then `match` events and one `done`
+   * (none when `signal` aborts). A quota unit is taken only when an LLM call is about to happen.
+   */
+  matchStream(
+    profile: CompanyProfile,
+    options: {
+      now?: Date;
+      limit?: number;
+      expand?: boolean;
+      clientKey?: string;
+      signal?: AbortSignal;
+    } = {},
+  ): AsyncIterable<MatchEvent> {
+    return this.run(profile, options, { expanded: null, candidates: [] });
+  }
+
+  private async *run(
+    profile: CompanyProfile,
+    options: {
+      now?: Date;
+      limit?: number;
+      expand?: boolean;
+      clientKey?: string;
+      signal?: AbortSignal;
+    },
+    state: StreamState,
+  ): AsyncGenerator<MatchEvent> {
     // Off until the eval decides whether expansion ships.
-    const { now = new Date(), limit = 15, expand = false } = options;
+    const { now = new Date(), limit = 15, expand = false, signal } = options;
+    const key = matchCacheKey(
+      profile,
+      bogotaNowFloating(now).slice(0, 10),
+      limit,
+      expand,
+    );
+    const cached = this.llm ? await this.cache?.get(key) : null;
+    let cause: DegradedCause | null = this.llm ? null : 'no-llm';
+    if (!cached && this.llm && options.clientKey && this.quota) {
+      if (!this.quota.tryTake(options.clientKey, now)) cause = 'rate-limit';
+    }
     let extraTerms: string[] = [];
-    let expanded: boolean | null = expand ? false : null;
-    if (expand && this.llm) {
+    if (expand) state.expanded = false;
+    // A cache hit skips expansion, so it can only emit cached matches that today's plain retrieval finds.
+    if (expand && this.llm && !cached && !cause) {
       try {
         extraTerms = await expandTerms(this.llm, config.rerankModel, profile);
-        expanded = true;
+        state.expanded = true;
       } catch (error) {
         if (error instanceof LlmCacheMissError) throw error;
-        this.logger.error(
-          `Term expansion failed; searching without it: ${error instanceof Error ? error.message : String(error)}`,
-          error instanceof Error ? error.stack : undefined,
-        );
+        if (error instanceof LlmBudgetExhaustedError) cause = 'budget';
+        else
+          this.logger.error(
+            `Term expansion failed; searching without it: ${error instanceof Error ? error.message : String(error)}`,
+            error instanceof Error ? error.stack : undefined,
+          );
       }
     }
     const candidates = await this.retrieve(profile, {
@@ -67,43 +157,59 @@ export class MatchingService {
       limit: CANDIDATES,
       extraTerms,
     });
-    const degraded = (): MatchResult => ({
-      matches: candidates
-        .slice(0, limit)
-        .map((process) => ({ process, reason: null })),
-      degraded: true,
-      expanded,
-    });
-    if (!this.llm) return degraded();
+    state.candidates = candidates;
+    yield { type: 'candidates', processes: candidates.map(toView) };
+    if (cause) return yield { type: 'done', degraded: true, cause };
+    const byId = new Map(candidates.map((p) => [p.id, p]));
+    if (cached) {
+      for (const { id, reason } of cached)
+        if (byId.has(id)) yield { type: 'match', id, reason };
+      return yield { type: 'done', degraded: false };
+    }
     // Nothing to rank: skip the paid call.
-    if (candidates.length === 0)
-      return { matches: [], degraded: false, expanded };
+    if (candidates.length === 0) return yield { type: 'done', degraded: false };
+    const kept: CachedMatch[] = [];
+    const ranked = rerankStream(
+      this.llm!,
+      config.rerankModel,
+      profile,
+      candidates,
+      limit,
+      signal,
+    ).elements[Symbol.asyncIterator]();
+    const aborted = new Promise<'aborted'>((resolve) => {
+      if (signal?.aborted) resolve('aborted');
+      signal?.addEventListener('abort', () => resolve('aborted'), {
+        once: true,
+      });
+    });
     try {
-      const ranked = await rerank(
-        this.llm,
-        config.rerankModel,
-        profile,
-        candidates,
-        limit,
-      );
-      const byId = new Map(candidates.map((p) => [p.id, p]));
-      return {
-        matches: ranked.map(({ id, reason }) => ({
-          process: byId.get(id)!,
-          reason,
-        })),
-        degraded: false,
-        expanded,
-      };
+      for (;;) {
+        const next = await Promise.race([ranked.next(), aborted]);
+        if (next === 'aborted') return;
+        if (next.done) break;
+        kept.push(next.value);
+        yield { type: 'match', ...next.value };
+      }
     } catch (error) {
       // An offline eval with a missing recording must fail, not score the fallback.
       if (error instanceof LlmCacheMissError) throw error;
+      if (signal?.aborted) return;
+      if (error instanceof LlmBudgetExhaustedError)
+        return yield { type: 'done', degraded: true, cause: 'budget' };
       this.logger.error(
-        `Re-rank failed; using retrieval order: ${error instanceof Error ? error.message : String(error)}`,
+        `Re-rank failed; keeping ${kept.length} streamed matches: ${error instanceof Error ? error.message : String(error)}`,
         error instanceof Error ? error.stack : undefined,
       );
-      return degraded();
+      return yield { type: 'done', degraded: true, cause: 'error' };
+    } finally {
+      // Consumer stopped early (return() at a yield): close the LLM call too.
+      const closing = ranked.return?.()?.catch(() => {});
+      // An aborted pull may never settle; do not wait for it.
+      if (!signal?.aborted) await closing;
     }
+    await this.cache?.put(key, kept);
+    yield { type: 'done', degraded: false };
   }
 
   /** The best `limit` open processes for a profile, in rank order. */
