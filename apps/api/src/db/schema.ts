@@ -1,0 +1,45 @@
+import {
+  bigint,
+  boolean,
+  index,
+  pgTable,
+  text,
+  timestamp,
+  vector,
+} from 'drizzle-orm/pg-core';
+
+export const EMBEDDING_DIMENSIONS = 1024;
+
+/** One SECOP II procurement process that is, or was, open for bids. */
+export const processes = pgTable(
+  'processes',
+  {
+    /** `id_del_proceso`, e.g. CO1.REQ.5892383. */
+    id: text('id').primaryKey(),
+    /** `id_del_portafolio`, e.g. CO1.BDOS.5775279: the key the documents datasets use. */
+    portfolioId: text('portfolio_id'),
+    /** Hash of entity + description + deadline; equal for the same notice published under several ids. */
+    contentKey: text('content_key').notNull(),
+    entity: text('entity').notNull(),
+    department: text('department'),
+    city: text('city'),
+    reference: text('reference'),
+    description: text('description').notNull(),
+    modality: text('modality').notNull(),
+    /** Null when SECOP reports no price or 0. */
+    basePriceCop: bigint('base_price_cop', { mode: 'number' }),
+    offerDeadline: timestamp('offer_deadline', {
+      withTimezone: true,
+    }).notNull(),
+    secopUrl: text('secop_url'),
+    /** Null when SECOP reports UNSPECIFIED, which is most open processes. */
+    unspscCode: text('unspsc_code'),
+    isOpen: boolean('is_open').notNull().default(true),
+    firstSeenAt: timestamp('first_seen_at', { withTimezone: true }).notNull(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull(),
+    embedding: vector('embedding', { dimensions: EMBEDDING_DIMENSIONS }),
+    /** sha1 of the text that produced `embedding`; a mismatch means it is stale. */
+    embeddedHash: text('embedded_hash'),
+  },
+  (table) => [index('processes_content_key_idx').on(table.contentKey)],
+);

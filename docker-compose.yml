@@ -1,0 +1,28 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    ports:
+      # Set DB_PORT when 5432 is already taken by a local Postgres.
+      - "${DB_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: postula
+      POSTGRES_PASSWORD: postula
+      POSTGRES_DB: postula
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+
+  ollama:
+    image: ollama/ollama:0.12.6
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  db:
+  ollama:
+    # Created outside this project so the 1.2 GB bge-m3 download survives
+    # `docker compose down -v`. First time: docker volume create spike-ollama
+    external: true
+    name: spike-ollama
