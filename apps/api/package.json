@@ -22,7 +22,8 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "sync": "nest build && node dist/cli/sync.js"
+    "sync": "nest build && node dist/cli/sync.js",
+    "eval": "nest build && node dist/cli/eval.js"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.105",

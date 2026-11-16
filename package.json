@@ -10,7 +10,8 @@
     "lint": "pnpm --filter api lint",
     "build": "pnpm --filter api build",
     "db:migrate": "pnpm --filter api db:migrate",
-    "sync": "pnpm --filter api sync"
+    "sync": "pnpm --filter api sync",
+    "eval": "pnpm --filter api eval"
   },
   "license": "MIT"
 }
