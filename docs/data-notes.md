@@ -1,0 +1,118 @@
+# SECOP data notes
+
+Findings from the checks in `scripts/data-checks/`, run on **2026-11-15** (about 21:30 Bogota time)
+against `www.datos.gov.co` with the client identified as `Postula/0.1` and no app token.
+Later parts of the project read this file before building on the data.
+
+## Status: the processes dataset was truncated on the day of the checks
+
+`p6dx-8zbt` (SECOP II - Procesos de Contratación) held **1,000 rows** instead of the ≈9.4M seen on
+2026-11-12. The rows were published between 2016-06 and 2024-12-10 and none has a future deadline, so
+the biddable filter returned **0 processes**. The dataset metadata reports `rowsUpdatedAt`
+2026-11-15T06:19Z, which points to a failed or partial publisher load. The contracts dataset
+(5.72M rows) and the 2026 documents dataset (36.65M rows) were healthy.
+
+Consequences:
+
+- Checks 1 and 2 ran on **2024 rows that were still present**, not on biddable processes. They must be
+  re-run with the default filter once the dataset is restored.
+- The sync has to survive this: a run that sees an implausibly small result should not close every
+  stored process. (Not handled in Part 1; see "Open items".)
+
+## 1. Documents → processes join
+
+```bash
+./01-docs-join.sh                      # biddable processes vs 2026 documents: 0 processes, could not run
+SAMPLE_WHERE="fecha_de_publicacion_del >= '2024-03-01T00:00:00' AND modalidad_de_contratacion != 'Contratación directa'" \
+DOCS=nbae-kzan ./01-docs-join.sh       # 20 rows from March 2024 vs 2024 documents
+```
+
+| Process field | Example | Processes with documents |
+|---|---|---|
+| `id_del_proceso` | `CO1.REQ.5892383` | 0 / 20 |
+| `id_del_portafolio` | `CO1.BDOS.5775279` | **19 / 20** |
+| notice UID in `urlproceso` | `CO1.NTC.…` | 0 / 20 |
+
+**Conclusion:** the documents dataset's `proceso` column is the process's `id_del_portafolio`. The
+sync stores it as `portfolio_id`. Confirmed on 2024 rows only.
+
+Documents are split by upload year, so a lookup must query the right dataset(s):
+2026 `dmgg-8hin`, 2025 `h4m3-b4e2`, 2024 `nbae-kzan`, 2023 `3skv-9na7`, 2022 `kgcd-kt7i`,
+2021 and earlier `f8va-cf4m`.
+
+## 2. Documents latency
+
+```bash
+SAMPLE_WHERE="…same as above…" DOCS=nbae-kzan ./02-docs-latency.sh
+```
+
+- 19 of 20 processes had documents; 1 had none.
+- Days between publication and the first document's `fecha_carga`: median **0** (18 at 0 days, one at −2).
+- `fecha_carga` has day precision only (midnight UTC, shown as 19:00 Bogota on the previous day).
+- On 2026-11-15 the newest `fecha_carga` in the 2026 dataset was 2026-11-13, so the dataset itself
+  ran one to two days behind.
+
+**Conclusion:** entities upload documents on the day they publish, and the open-data copy lags by
+about one to two days. This is `fecha_carga` on old rows, not a measurement of when a new process's
+documents become queryable; re-run on biddable processes to confirm.
+
+## 3. Category codes in the contracts dataset
+
+```bash
+./03-contract-categories.sh
+```
+
+Contracts in `jbjy-vk9h` signed since 2025-01-01 in Distrito Capital de Bogotá, Antioquia and Boyacá:
+**787,964 rows, 2,983 `UNSPECIFIED`, none empty → 99.6% filled.** The department value for Bogotá is
+`Distrito Capital de Bogotá`, not `Bogotá D.C.`.
+
+Top 40 values of `codigo_de_categoria_principal`:
+
+| # | Code | Contracts | # | Code | Contracts |
+|---|---|---|---|---|---|
+| 1 | V1.80111600 | 310,868 | 21 | V1.80111604 | 3,380 |
+| 2 | V1.80111701 | 54,082 | 22 | V1.80111607 | 3,345 |
+| 3 | V1.80111500 | 45,870 | 23 | V1.80161501 | 3,326 |
+| 4 | V1.80111620 | 42,718 | 24 | V1.72101500 | 3,080 |
+| 5 | V1.80111601 | 25,005 | 25 | V1.93151507 | 3,031 |
+| 6 | V1.80161500 | 20,508 | 26 | UNSPECIFIED | 2,983 |
+| 7 | V1.85101600 | 16,817 | 27 | V1.80121704 | 2,543 |
+| 8 | V1.93151500 | 14,113 | 28 | V1.80111501 | 2,524 |
+| 9 | V1.85101604 | 10,893 | 29 | V1.83111800 | 2,288 |
+| 10 | V1.86101710 | 6,915 | 30 | V1.93141702 | 2,255 |
+| 11 | V1.86101808 | 6,845 | 31 | V1.80131502 | 2,206 |
+| 12 | V1.80111700 | 5,281 | 32 | V1.80121601 | 2,001 |
+| 13 | V1.80101600 | 5,050 | 33 | V1.93151501 | 1,815 |
+| 14 | V1.81101500 | 4,906 | 34 | V1.77101701 | 1,771 |
+| 15 | V1.80101604 | 4,719 | 35 | V1.93141501 | 1,759 |
+| 16 | V1.80101500 | 4,566 | 36 | V1.80111614 | 1,619 |
+| 17 | V1.80161504 | 4,295 | 37 | V1.85101701 | 1,591 |
+| 18 | V1.80131500 | 4,097 | 38 | V1.93141506 | 1,580 |
+| 19 | V1.85101601 | 3,992 | 39 | V1.80101509 | 1,565 |
+| 20 | V1.93141500 | 3,900 | 40 | V1.85121600 | 1,321 |
+
+**Conclusion:** the code is reliable in contracts, so contracts can supply the category list. The raw
+ranking is dominated by `8011xxxx` (temporary personnel services): the five most common codes are all
+in that family and cover 61% of the rows. In SECOP these are typically individual service contracts
+awarded directly (not verified here). Part 2 must exclude direct
+contracting before ranking categories.
+
+## 4. Honest download
+
+```bash
+./04-honest-download.sh
+```
+
+`GET https://community.secop.gov.co/Public/Archive/RetrieveFile/Index?DocumentId=875692167…` with
+`User-Agent: Postula/0.1 (+https://github.com/<owner>/postula)` → **HTTP 200**, `application/pdf`,
+571,195 bytes (equal to the dataset's `tamanno_archivo`), body starts with `%PDF-1.7`.
+
+**Conclusion:** SECOP serves documents to an honestly identified client; the 403 seen on 2026-11-12
+was specific to curl's default user agent. One request proves nothing about rate limits, so the
+upload fallback stays in the design.
+
+## Open items
+
+- Re-run checks 1 and 2 with the default (biddable) filter when `p6dx-8zbt` is restored.
+- Decide how the sync should react to a truncated source (for example, refuse to close processes
+  when the fetched count drops sharply against the stored open count).
