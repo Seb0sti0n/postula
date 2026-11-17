@@ -1,13 +1,23 @@
 # Postula
 
+[![CI](https://github.com/Seb0sti0n/postula/actions/workflows/ci.yml/badge.svg)](https://github.com/Seb0sti0n/postula/actions/workflows/ci.yml)
+
 Postula helps Colombian small and medium companies find SECOP II public procurement processes they
 can actually bid on. It is open source and under construction.
 
-What exists today: a NestJS service that mirrors every biddable open process from
-[datos.gov.co](https://www.datos.gov.co/) into Postgres once a day, closes the ones that disappear,
-and embeds their descriptions with BGE-M3 for search; matching, which ranks open processes for a
-company profile and explains each match; and a Next.js web app that streams the results. The
-per-process chat comes next. The design is in
+What exists today:
+
+- A NestJS service that mirrors every biddable open process from
+  [datos.gov.co](https://www.datos.gov.co/) into Postgres once a day, closes the ones that
+  disappear, and embeds their descriptions with BGE-M3 for search.
+- Matching, which ranks open processes for a company profile and explains each match.
+- A Next.js web app that streams the results.
+- A page per process with its data, its SECOP documents and a chat that answers from them. The
+  first visit reads up to 8 of the process's PDFs (the likeliest pliegos first); anyone can upload
+  a PDF the process is missing. Answers cite the document and page, and say so when the documents
+  don't cover the question.
+
+The design is in
 [docs/superpowers/specs/2026-11-12-postula-design.md](docs/superpowers/specs/2026-11-12-postula-design.md)
 and what was learned about the data is in [docs/data-notes.md](docs/data-notes.md).
 
@@ -61,15 +71,39 @@ put it in `.env` to lift the limit.
 The web app forwards `/api/*` to `API_URL` (default `http://localhost:3000`), so the browser only
 talks to one origin. `pnpm test`, `pnpm lint` and `pnpm build` cover both apps.
 
-### AI ranking, budget and deploy
+### AI, budget and limits
 
 - `ANTHROPIC_API_KEY` is optional. Without it the app runs in free mode: results are not ranked by
-  AI, and the page says so.
-- `LLM_MONTHLY_BUDGET_USD` (default 10) caps the monthly spend; calls stop at 90% of it and matching
-  falls back to free mode. `LLM_MATCHES_PER_IP_PER_DAY` limits AI searches per connection per day.
-  Also set a spend limit in the Anthropic console.
-- Behind a reverse proxy, set `TRUST_PROXY=true` so the daily limit sees each visitor's address;
-  keep the API itself private. See the comment in `.env.example`.
+  AI, the chat is off, and the pages say so. Process data and documents still work.
+- `LLM_MONTHLY_BUDGET_USD` (default 10) caps the monthly spend; calls stop at 90% of it and the app
+  falls back to free mode. Also set a spend limit in the Anthropic console.
+- Daily limits per connection: `LLM_MATCHES_PER_IP_PER_DAY` AI searches (default 20) and
+  `LLM_CHAT_MESSAGES_PER_IP_PER_DAY` chat messages (default 30). Fixed in code: 10 uploads and 50
+  newly opened processes (each starts document downloads from SECOP).
+- Behind a reverse proxy, set `TRUST_PROXY=true` so the limits see each visitor's address; keep
+  the API itself private. See the comment in `.env.example`.
+
+## Deploy
+
+`docker-compose.prod.yml` runs the whole stack from the `Dockerfile`: the web app, the API,
+Postgres with pgvector and Ollama. Only `web` (port 3001) is public; the rest stay on the internal
+network. On Coolify, create a Docker Compose resource from this repo with that file, give `web`
+the domain, and set `POSTGRES_PASSWORD` (plus `ANTHROPIC_API_KEY` and `SOCRATA_APP_TOKEN` when you
+have them).
+
+- The first start downloads the embedding model (1.2 GB) and runs the migrations; the API waits for
+  both. Plan for about 4 GB of RAM.
+- The database starts empty. Run the first sync once, from the API container:
+  `node dist/cli/sync.js` (about 15 minutes, mostly embeddings). After that it runs daily at 05:00
+  Colombian time.
+- The web image bakes the API's address in at build time (`API_URL` build argument, set in the
+  compose file).
+
+## CI
+
+Every push runs lint, the unit and integration tests, the API end-to-end tests (against Postgres
+with pgvector) and both builds. The matching eval is not in CI yet: it needs the API key for the
+model calls it hasn't cached.
 
 ## Evals
 
