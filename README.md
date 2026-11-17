@@ -21,6 +21,36 @@ The design is in
 [docs/superpowers/specs/2026-11-12-postula-design.md](docs/superpowers/specs/2026-11-12-postula-design.md)
 and what was learned about the data is in [docs/data-notes.md](docs/data-notes.md).
 
+## How it works
+
+```mermaid
+flowchart LR
+  socrata[(datos.gov.co<br>SECOP II datasets)] -- daily sync --> db[(Postgres + pgvector)]
+  ollama[Ollama<br>BGE-M3 embeddings] --> db
+  web[Next.js web app] -- /api --> api[NestJS API]
+  api --> db
+  api --> ollama
+  api -- on first visit --> secop[SECOP document files]
+  api -- budgeted calls --> claude[Claude]
+```
+
+- **Sync.** Once a day the API reads the processes dataset, keeps only the ones a pyme can bid on
+  now, closes the ones that disappeared, and embeds new or changed descriptions with BGE-M3.
+- **Matching.** A company profile (categories, a free-text description, departments, budget)
+  becomes a search: vector search and keyword search each return candidates, reciprocal rank fusion
+  merges them into 50, and Claude re-ranks them, streaming each match with a one-line reason.
+  Without Claude the fused list is shown as is. Letting Claude expand the description into extra
+  search terms first is built and measured in the evals, but not switched on in the app.
+- **Documents.** The first visit to a process lists its files from SECOP's documents datasets and
+  reads up to 8 PDFs in the background, one download at a time. The text is split into page-numbered
+  chunks indexed for Spanish full-text search.
+- **Chat.** A question is matched against those chunks; the 8 best excerpts and the process data go
+  to Claude, which answers citing each excerpt as `[n]`. Document text is treated as untrusted data
+  in the prompt.
+- **Cost guard.** Every model call goes through one ledger that records its cost and refuses new
+  calls at 90% of the monthly budget; each connection also has daily limits. The NDJSON streams
+  report why the app fell back to free mode, and the pages say so.
+
 ## Setup
 
 You need Node 22 or newer, pnpm 12 and Docker.
@@ -126,6 +156,24 @@ size to the repository history.
   truncated: the run stores what it got and closes only processes whose deadline has passed.
 - Postula identifies itself honestly to SECOP (`User-Agent: Postula/0.1`) and never impersonates a
   browser.
+
+## How I built it with Claude Code
+
+Postula is built with [Claude Code](https://claude.com/claude-code), with me deciding what to build
+and reviewing the result. The process, all of it in this repository:
+
+1. **A written design first.** [The spec](docs/superpowers/specs/2026-11-12-postula-design.md)
+   records what I decided (who it is for, how matching should work, the budget and degraded mode)
+   and what was left to the builder, before any code.
+2. **One plan per part.** Each part (data, matching and evals, web, process chat) has a plan in
+   [docs/superpowers/plans](docs/superpowers/plans) with exact interfaces, copy and named tests.
+3. **One agent per task, then a review.** A fresh agent implements each task test-first and commits;
+   a second agent reviews it against the plan and for quality, and the first one fixes what it finds.
+   After the last task, the strongest available model reviews the whole branch.
+4. **Real bugs caught by review**, for example: an abandoned AI stream that cost nothing on the
+   budget ledger, PDFs past the per-process cap that showed "reading" forever, and two simultaneous
+   visits downloading the same SECOP files twice. Each fix came with a test that failed first.
+5. **CI on every push**, so a green check means lint, every test suite and both builds passed.
 
 ## License
 
