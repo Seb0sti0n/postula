@@ -3,6 +3,8 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { DB } from './../src/db/db.module.js';
+import { openTestDb } from './test-db.js';
 
 describe('AppController (e2e)', () => {
   let app: INestApplication<App>;
@@ -10,7 +12,11 @@ describe('AppController (e2e)', () => {
   beforeEach(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      // Start-up writes to the database, so it must never be the real one.
+      .overrideProvider(DB)
+      .useValue(await openTestDb())
+      .compile();
 
     app = moduleFixture.createNestApplication();
     await app.init();
