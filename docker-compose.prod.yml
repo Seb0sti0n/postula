@@ -1,0 +1,66 @@
+# Production stack, e.g. a Coolify "Docker Compose" resource. Only `web` is public: give it the
+# domain (port 3001). The API, Postgres and Ollama stay on the internal network.
+# Set POSTGRES_PASSWORD (and optionally ANTHROPIC_API_KEY, SOCRATA_APP_TOKEN) in the deploy environment.
+services:
+  web:
+    build:
+      context: .
+      target: web
+      args:
+        API_URL: http://api:3000
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      target: api
+    environment:
+      DATABASE_URL: postgres://postula:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/postula
+      OLLAMA_URL: http://ollama:11434
+      # The web app forwards the visitor's X-Forwarded-For from the public proxy unchanged.
+      TRUST_PROXY: "true"
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SOCRATA_APP_TOKEN: ${SOCRATA_APP_TOKEN:-}
+      LLM_MONTHLY_BUDGET_USD: ${LLM_MONTHLY_BUDGET_USD:-10}
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg18
+    environment:
+      POSTGRES_USER: postula
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: postula
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postula -d postula"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:0.12.6
+    volumes:
+      - ollama:/root/.ollama
+    restart: unless-stopped
+
+  # Downloads the embedding model (1.2 GB) once; later starts find it in the volume and exit at once.
+  ollama-pull:
+    image: ollama/ollama:0.12.6
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["sh", "-c", "until ollama list >/dev/null 2>&1; do sleep 1; done; ollama pull bge-m3"]
+    depends_on:
+      - ollama
+    restart: "no"
+
+volumes:
+  db:
+  ollama:

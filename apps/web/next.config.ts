@@ -1,6 +1,10 @@
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  // The Docker image runs .next/standalone/server.js; tracing starts at the monorepo root.
+  output: 'standalone',
+  outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)),
   cacheComponents: true,
   partialPrefetching: true,
   // The API waits up to 120 s for the LLM; the default proxy timeout is 30 s.
@@ -13,6 +17,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Read at build time and baked into the server, so Docker passes API_URL as a build argument.
   async rewrites() {
     return [
       {
