@@ -40,6 +40,23 @@ describe('DocumentList', () => {
     }
   });
 
+  it('an empty list says there are no documents', () => {
+    render(<DocumentList documents={[]} />);
+    expect(
+      screen.getByText('Este proceso no tiene documentos publicados.'),
+    ).toBeTruthy();
+  });
+
+  it('an empty list that was never read from SECOP does not claim there are none', () => {
+    render(<DocumentList documents={[]} listed={false} />);
+    expect(screen.queryByText(/no tiene documentos/)).toBeNull();
+    expect(
+      screen.getByText(
+        'Todavía no pudimos consultar los documentos en SECOP. Puedes verlos con el enlace “Ver en SECOP”.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('a failed upload says it could not be read', () => {
     render(<DocumentList documents={[doc('failed', { source: 'upload' })]} />);
     expect(screen.getByText('No se pudo leer')).toBeTruthy();

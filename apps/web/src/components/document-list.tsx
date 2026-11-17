@@ -11,11 +11,20 @@ const STATUS_TEXT: Record<DocumentStatus, string> = {
   skipped: 'No leído (límite por proceso)',
 };
 
-export function DocumentList({ documents }: { documents: DocumentView[] }) {
+export function DocumentList({
+  documents,
+  listed = true,
+}: {
+  documents: DocumentView[];
+  /** False when SECOP's list was never read: an empty list is then unknown, not empty. */
+  listed?: boolean;
+}) {
   if (documents.length === 0)
     return (
       <p className="text-gray-600 dark:text-gray-400">
-        Este proceso no tiene documentos publicados.
+        {listed
+          ? 'Este proceso no tiene documentos publicados.'
+          : 'Todavía no pudimos consultar los documentos en SECOP. Puedes verlos con el enlace “Ver en SECOP”.'}
       </p>
     );
   return (

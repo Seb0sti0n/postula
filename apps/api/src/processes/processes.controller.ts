@@ -90,6 +90,8 @@ export type DocumentView = {
 export type ProcessDetail = {
   process: ProcessView & { descriptionFull: string; isOpen: boolean };
   documents: DocumentView[];
+  /** False until SECOP's list was read once: an empty list then means "not checked", not "none". */
+  documentsListed: boolean;
   chat: 'available' | 'no-llm';
 };
 
@@ -142,6 +144,10 @@ export class ProcessesController {
           clientId && CLIENT_ID.test(clientId) ? clientId : null,
         )
       : [];
+    // A process without a portfolio id has no SECOP documents to list.
+    const documentsListed = portfolioId
+      ? (await this.documents.listingState(portfolioId)).listedAt !== null
+      : true;
     return {
       process: {
         ...toView(record),
@@ -149,6 +155,7 @@ export class ProcessesController {
         isOpen: record.isOpen,
       },
       documents: rows.map(toDocumentView),
+      documentsListed,
       chat: this.llm ? 'available' : 'no-llm',
     };
   }

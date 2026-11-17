@@ -94,6 +94,7 @@ describe('GET /api/processes/:id (e2e)', () => {
         status: 'listed',
       },
     ]);
+    expect(res.body.documentsListed).toBe(true);
     expect(list).toHaveBeenCalledWith('CO1.BDOS.1', expect.any(Date));
     await vi.waitFor(() => expect(schedule).toHaveBeenCalledWith('CO1.BDOS.1'));
   });
@@ -120,6 +121,7 @@ describe('GET /api/processes/:id (e2e)', () => {
       .get('/api/processes/p1')
       .expect(200);
     expect(res.body.documents).toEqual([]);
+    expect(res.body.documentsListed).toBe(false);
     expect(res.body.process.id).toBe('p1');
   });
 
@@ -182,6 +184,7 @@ describe('GET /api/processes/:id (e2e)', () => {
       .get('/api/processes/q50')
       .expect(200);
     expect(res.body.process.id).toBe('q50');
+    expect(res.body.documentsListed).toBe(false);
     expect(list).toHaveBeenCalledTimes(50);
     await new Promise((r) => setTimeout(r, 100));
     expect(schedule).not.toHaveBeenCalled();

@@ -58,6 +58,7 @@ export type DocumentView = {
 export type ProcessDetail = {
   process: ProcessView & { descriptionFull: string; isOpen: boolean };
   documents: DocumentView[];
+  documentsListed: boolean;
   chat: 'available' | 'no-llm';
 };
 

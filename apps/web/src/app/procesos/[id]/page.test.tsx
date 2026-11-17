@@ -34,6 +34,7 @@ const detail = (...statuses: string[]) => ({
     isOpen: true,
   },
   documents: statuses.map((s, i) => doc(`d${i}`, s)),
+  documentsListed: true,
   chat: 'available',
 });
 

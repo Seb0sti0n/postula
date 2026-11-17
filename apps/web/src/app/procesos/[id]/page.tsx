@@ -130,7 +130,10 @@ function ProcessView() {
           <ProcessData process={load.detail.process} now={now} />
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">Documentos</h2>
-            <DocumentList documents={docs} />
+            <DocumentList
+              documents={docs}
+              listed={load.detail.documentsListed}
+            />
             {needsUpload || showUpload ? (
               <UploadBox
                 processId={id}
