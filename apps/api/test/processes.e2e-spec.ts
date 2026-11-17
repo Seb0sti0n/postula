@@ -142,6 +142,51 @@ describe('GET /api/processes/:id (e2e)', () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
+  it('concurrent visits share one listing call', async () => {
+    let release!: () => void;
+    list.mockImplementation(
+      () => new Promise((r) => (release = () => r([ref]))),
+    );
+    const visits = [1, 2, 3].map(() =>
+      request(app.getHttpServer())
+        .get('/api/processes/p1')
+        .then((r) => r),
+    );
+    await vi.waitFor(() => expect(list).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 100));
+    release();
+    await Promise.all(visits);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('the 51st new process from one IP is not listed but still returns', async () => {
+    const rows = Array.from({ length: 51 }, (_, i) => ({
+      id: `q${i}`,
+      portfolioId: `CO1.Q.${i}`,
+      contentKey: `k${i}`,
+      entity: 'ENTIDAD',
+      description: 'x',
+      modality: 'Mínima cuantía',
+      offerDeadline: new Date(Date.now() + 86_400_000),
+      firstSeenAt: new Date(),
+      lastSeenAt: new Date(),
+    }));
+    await db.insert(processes).values(rows);
+    for (const r of rows.slice(0, 50))
+      await request(app.getHttpServer())
+        .get(`/api/processes/${r.id}`)
+        .expect(200);
+    expect(list).toHaveBeenCalledTimes(50);
+    schedule.mockClear();
+    const res = await request(app.getHttpServer())
+      .get('/api/processes/q50')
+      .expect(200);
+    expect(res.body.process.id).toBe('q50');
+    expect(list).toHaveBeenCalledTimes(50);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(schedule).not.toHaveBeenCalled();
+  });
+
   it('chat is no-llm without a key', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/processes/p1')
@@ -154,12 +199,17 @@ describe('GET /api/processes/:id (e2e)', () => {
     const B = '22222222-2222-2222-2222-222222222222';
     const fixture = (name: string) =>
       readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
-    const upload = (buf: Buffer, clientId: string | null = A, id = 'p1') =>
+    const upload = (
+      buf: Buffer,
+      clientId: string | null = A,
+      id = 'p1',
+      filename = 'pliego.pdf',
+    ) =>
       request(app.getHttpServer())
         .post(
           `/api/processes/${id}/documents${clientId ? `?clientId=${clientId}` : ''}`,
         )
-        .attach('file', buf, 'pliego.pdf');
+        .attach('file', buf, filename);
 
     it('an uploaded PDF is parsed and listed for that client only', async () => {
       const res = await upload(fixture('two-pages.pdf')).expect(201);
@@ -186,6 +236,26 @@ describe('GET /api/processes/:id (e2e)', () => {
           other.body.documents.map((d: { id: string }) => d.id),
         ).not.toContain(res.body.id);
       }
+    });
+
+    it('keeps accents in the file name', async () => {
+      const res = await upload(
+        fixture('two-pages.pdf'),
+        A,
+        'p1',
+        'Invitación.pdf',
+      ).expect(201);
+      expect(res.body.name).toBe('Invitación.pdf');
+    });
+
+    it('a failed upload is read again when re-uploaded', async () => {
+      const first = await upload(fixture('two-pages.pdf')).expect(201);
+      await db
+        .update(documents)
+        .set({ status: 'failed' })
+        .where(eq(documents.id, first.body.id));
+      const second = await upload(fixture('two-pages.pdf')).expect(201);
+      expect(second.body.status).toBe('parsed');
     });
 
     it('a non-PDF upload is 400', async () => {

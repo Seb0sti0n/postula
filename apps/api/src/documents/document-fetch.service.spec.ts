@@ -5,7 +5,10 @@ import type { Db } from '../db/db.module.js';
 import { openTestDb } from '../../test/test-db.js';
 import { USER_AGENT } from '../secop/secop.client.js';
 import { DocumentsRepository } from './documents.repository.js';
-import { DocumentFetchService } from './document-fetch.service.js';
+import {
+  DocumentFetchService,
+  pickDocuments,
+} from './document-fetch.service.js';
 
 const fixture = (name: string) =>
   new Uint8Array(
@@ -110,7 +113,9 @@ describe('DocumentFetchService', () => {
     service.schedule('P1');
     await service.idle();
     const rows = await repo.listForProcess('P1', null);
-    const touched = rows.filter((r) => r.status !== 'listed');
+    const touched = rows.filter(
+      (r) => r.status !== 'listed' && r.status !== 'skipped',
+    );
     expect(touched).toHaveLength(8);
     expect(touched.map((r) => r.id)).toContain('pliego');
     expect(fetchFn.mock.calls[0]![0]).toBe('https://secop.test/pliego');
@@ -186,11 +191,101 @@ describe('DocumentFetchService', () => {
     expect(fetchFn).toHaveBeenCalledTimes(3);
   });
 
+  const row = (id: string, over: Record<string, unknown> = {}) =>
+    ({
+      id,
+      portfolioId: 'P1',
+      name: `${id}.pdf`,
+      extension: 'pdf',
+      sizeBytes: 10,
+      uploadedAt: new Date(),
+      url: 'u',
+      source: 'secop',
+      clientId: null,
+      status: 'listed',
+      pages: null,
+      error: null,
+      listedAt: new Date(),
+      ...over,
+    }) as never as Parameters<typeof pickDocuments>[0][number];
+
+  it('pickDocuments stops at 8 PDFs and skips the ones over 60 MB total', () => {
+    const many = Array.from({ length: 10 }, (_, i) => row(`d${i}`));
+    expect(pickDocuments(many)).toHaveLength(8);
+    const mb = 1024 * 1024;
+    const big = Array.from({ length: 4 }, (_, i) =>
+      row(`b${i}`, { sizeBytes: 20 * mb }),
+    );
+    expect(pickDocuments(big)).toHaveLength(3);
+    // a skipped row is not "handled": it does not eat the cap
+    const skipped = [
+      ...Array.from({ length: 5 }, (_, i) =>
+        row(`s${i}`, { status: 'skipped' }),
+      ),
+      ...Array.from({ length: 8 }, (_, i) => row(`d${i}`)),
+    ];
+    expect(pickDocuments(skipped)).toHaveLength(8);
+  });
+
+  it('PDFs left out by the caps become skipped, not listed forever', async () => {
+    await repo.upsertListed(
+      'P1',
+      Array.from({ length: 10 }, (_, i) => ref(`d${i}`)),
+    );
+    const fetchFn = vi.fn(async () => pdfResponse(fixture('no-text.pdf')));
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    const rows = await repo.listForProcess('P1', null);
+    expect(rows.filter((r) => r.status === 'skipped')).toHaveLength(2);
+    expect(rows.filter((r) => r.status === 'listed')).toHaveLength(0);
+    service.schedule('P1');
+    await service.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(8);
+  });
+
+  it('an upload is read while a download is still pending', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    await repo.addUpload({
+      id: 'upload:y:c',
+      portfolioId: 'P1',
+      name: 'u.pdf',
+      sizeBytes: 1,
+      clientId: 'c',
+    });
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    const fetchFn = vi.fn(async () => {
+      await held;
+      return pdfResponse(fixture('no-text.pdf'));
+    });
+    const service = new DocumentFetchService(repo, fetchFn as never, 10);
+    service.schedule('P1');
+    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled());
+    expect(
+      await service.ingestQueued('upload:y:c', fixture('two-pages.pdf')),
+    ).toBe('parsed');
+    release();
+    await service.idle();
+  });
+
   it('resets stranded pending rows on start', async () => {
     await repo.upsertListed('P1', [ref('d1')]);
     await repo.setStatus('d1', 'pending');
     await new DocumentFetchService(repo).onModuleInit();
     expect((await statusOf('d1')).status).toBe('listed');
+  });
+
+  it('a stranded upload is failed on start, not listed', async () => {
+    await repo.addUpload({
+      id: 'upload:z:c',
+      portfolioId: 'P1',
+      name: 'u.pdf',
+      sizeBytes: 1,
+      clientId: 'c',
+    });
+    await new DocumentFetchService(repo).onModuleInit();
+    expect((await statusOf('upload:z:c')).status).toBe('failed');
   });
 
   it('releases ids when marking pending fails', async () => {
@@ -205,31 +300,5 @@ describe('DocumentFetchService', () => {
     service.schedule('P1');
     await service.idle();
     expect(fetchFn).toHaveBeenCalledTimes(1);
-  });
-
-  it('an upload waits for a running download before parsing', async () => {
-    await repo.upsertListed('P1', [ref('d1')]);
-    await repo.addUpload({
-      id: 'upload:x:c',
-      portfolioId: 'P1',
-      name: 'u.pdf',
-      sizeBytes: 1,
-      clientId: 'c',
-    });
-    let release!: () => void;
-    const held = new Promise<void>((r) => (release = r));
-    const fetchFn = vi.fn(async () => {
-      await held;
-      return pdfResponse(fixture('two-pages.pdf'));
-    });
-    const service = new DocumentFetchService(repo, fetchFn as never, 10);
-    service.schedule('P1');
-    await vi.waitFor(() => expect(fetchFn).toHaveBeenCalled());
-    const upload = service.ingestQueued('upload:x:c', fixture('two-pages.pdf'));
-    await new Promise((r) => setTimeout(r, 200));
-    expect((await statusOf('upload:x:c')).status).toBe('pending');
-    release();
-    expect(await upload).toBe('parsed');
-    expect((await statusOf('d1')).status).toBe('parsed');
   });
 });

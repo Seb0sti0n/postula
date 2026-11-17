@@ -122,7 +122,9 @@ export type DocumentStatus =
   | 'no-text'
   | 'failed'
   | 'too-large'
-  | 'unsupported';
+  | 'unsupported'
+  /** A listed PDF the per-process cap left unread. */
+  | 'skipped';
 
 /** When a process's SECOP document list was last fetched, even if it was empty or the call failed. */
 export const documentListings = pgTable('document_listings', {

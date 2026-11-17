@@ -51,10 +51,12 @@ export class DocumentsRepository {
   /** Inserts unknown ids; known rows only get a fresh listed_at, so a status is never downgraded. */
   async upsertListed(portfolioId: string, refs: DocumentRef[]): Promise<void> {
     if (refs.length === 0) return;
+    // One id twice in a batch would make ON CONFLICT DO UPDATE fail the whole insert.
+    const unique = [...new Map(refs.map((ref) => [ref.id, ref])).values()];
     await this.db
       .insert(documents)
       .values(
-        refs.map((ref) => ({
+        unique.map((ref) => ({
           id: ref.id,
           portfolioId,
           name: ref.name,
@@ -99,7 +101,14 @@ export class DocumentsRepository {
       .select()
       .from(documents)
       .where(eq(documents.id, row.id));
-    return { row: existing!, created: false };
+    if (existing!.status !== 'failed')
+      return { row: existing!, created: false };
+    // A failed upload is read again instead of staying dead.
+    await this.setStatus(row.id, 'pending');
+    return {
+      row: { ...existing!, status: 'pending', error: null },
+      created: true,
+    };
   }
 
   async findById(id: string): Promise<DocumentRow | null> {
@@ -154,10 +163,19 @@ export class DocumentsRepository {
   }
 
   async resetPending(): Promise<void> {
+    // An upload's bytes are gone after a restart and it is never picked again, so it fails.
     await this.db
       .update(documents)
       .set({ status: 'listed' })
-      .where(eq(documents.status, 'pending'));
+      .where(
+        and(eq(documents.status, 'pending'), eq(documents.source, 'secop')),
+      );
+    await this.db
+      .update(documents)
+      .set({ status: 'failed', error: 'Interrumpido por un reinicio' })
+      .where(
+        and(eq(documents.status, 'pending'), eq(documents.source, 'upload')),
+      );
   }
 
   async replaceChunks(documentId: string, chunks: Chunk[]): Promise<void> {

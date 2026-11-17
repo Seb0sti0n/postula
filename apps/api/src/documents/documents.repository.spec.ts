@@ -36,6 +36,26 @@ describe('DocumentsRepository', () => {
     });
   });
 
+  it('a duplicate id in one listing does not fail the insert', async () => {
+    await repo.upsertListed('P1', [ref('1'), ref('1')]);
+    expect(await repo.listForProcess('P1', null)).toHaveLength(1);
+  });
+
+  it('a failed upload is pending again when re-added', async () => {
+    const up = {
+      id: 'upload:a:c',
+      portfolioId: 'P1',
+      name: 'u.pdf',
+      sizeBytes: 1,
+      clientId: 'c',
+    };
+    await repo.addUpload(up);
+    await repo.setStatus(up.id, 'failed', { error: 'x' });
+    const again = await repo.addUpload(up);
+    expect(again.created).toBe(true);
+    expect((await repo.findById(up.id))?.status).toBe('pending');
+  });
+
   it('relisting keeps a parsed document parsed', async () => {
     await repo.upsertListed('P1', [ref('1')]);
     await repo.setStatus('1', 'parsed', { pages: 3 });

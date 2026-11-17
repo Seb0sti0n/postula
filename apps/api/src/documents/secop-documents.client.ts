@@ -3,7 +3,8 @@ import { bogotaNowFloating, parseBogota } from '../secop/normalize.js';
 import { USER_AGENT } from '../secop/secop.client.js';
 
 const BASE_URL = 'https://www.datos.gov.co/resource/';
-const REQUEST_TIMEOUT_MS = 30_000;
+// The page waits for the listing, so a slow datos.gov.co must fail fast.
+export const REQUEST_TIMEOUT_MS = 8_000;
 
 /** SECOP splits its documents by upload year, one dataset each. */
 const DATASET_BY_YEAR: Record<number, string> = {

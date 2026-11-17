@@ -1,5 +1,8 @@
 import { USER_AGENT } from '../secop/secop.client.js';
-import { SecopDocumentsClient } from './secop-documents.client.js';
+import {
+  REQUEST_TIMEOUT_MS,
+  SecopDocumentsClient,
+} from './secop-documents.client.js';
 
 const NOW = new Date('2026-11-16T15:00:00Z');
 const row = {
@@ -42,6 +45,15 @@ describe('SecopDocumentsClient', () => {
     );
     expect(calls[0]!.url.searchParams.get('$limit')).toBe('500');
     expect(calls[0]!.url.searchParams.get('$order')).toBe('fecha_carga DESC');
+  });
+
+  it('each request has an 8 s timeout', async () => {
+    const spy = vi.spyOn(AbortSignal, 'timeout');
+    const { fetchFn } = fakeFetch([[], []]);
+    await new SecopDocumentsClient(fetchFn, null).list('x', NOW);
+    expect(REQUEST_TIMEOUT_MS).toBe(8000);
+    expect(spy).toHaveBeenCalledWith(8000);
+    spy.mockRestore();
   });
 
   it('escapes a quote in the portfolio id', async () => {

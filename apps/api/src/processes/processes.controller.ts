@@ -38,6 +38,7 @@ import { LLM, type Llm } from '../llm/llm.js';
 import {
   LlmQuota,
   MAX_UPLOADS_PER_DAY,
+  LISTING_QUOTA,
   UPLOAD_QUOTA,
   quotaKey,
 } from '../matching/llm-quota.js';
@@ -104,12 +105,16 @@ export class ProcessesController {
     @Inject(DOCUMENT_FETCHER) private readonly fetcher: DocumentFetcher,
     @Inject(LLM) private readonly llm: Llm | null,
     @Inject(UPLOAD_QUOTA) private readonly uploadQuota: LlmQuota,
+    @Inject(LISTING_QUOTA) private readonly listingQuota: LlmQuota,
   ) {}
+
+  private readonly listing = new Map<string, Promise<boolean>>();
 
   @Get(':id')
   async detail(
     @Param('id') id: string,
     @Query('clientId') clientId: string | undefined,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<ProcessDetail> {
     const record = await this.processes.findById(id);
@@ -118,17 +123,18 @@ export class ProcessesController {
 
     const portfolioId = record.portfolioId;
     if (portfolioId) {
-      await this.refreshList(portfolioId);
-      // Task 3 downloads after the answer is out, so the visitor never waits for it.
-      res.once('finish', () => {
-        try {
-          this.fetcher.schedule(portfolioId);
-        } catch (error) {
-          this.logger.error(
-            `Could not schedule documents of ${portfolioId}: ${String(error)}`,
-          );
-        }
-      });
+      const allowed = await this.refreshList(portfolioId, quotaKey(req.ip));
+      // Downloads start after the answer is out, so the visitor never waits for them.
+      if (allowed)
+        res.once('finish', () => {
+          try {
+            this.fetcher.schedule(portfolioId);
+          } catch (error) {
+            this.logger.error(
+              `Could not schedule documents of ${portfolioId}: ${String(error)}`,
+            );
+          }
+        });
     }
     const rows = portfolioId
       ? await this.documents.listForProcess(
@@ -153,6 +159,8 @@ export class ProcessesController {
   @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+      // Multer reads file names as latin1 by default, which garbles accents.
+      defParamCharset: 'utf8',
     }),
   )
   async upload(
@@ -174,7 +182,7 @@ export class ProcessesController {
     const sha = createHash('sha256').update(file.buffer).digest('hex');
     const docId = `upload:${sha}:${clientId}`;
     const known = await this.documents.findById(docId);
-    if (known) return toDocumentView(known);
+    if (known && known.status !== 'failed') return toDocumentView(known);
     // Per connection, not per clientId: the browser picks its own clientId.
     if (!this.uploadQuota.tryTake(quotaKey(req.ip), new Date()))
       throw new HttpException(
@@ -213,14 +221,30 @@ export class ProcessesController {
     return toDocumentView((await this.documents.findById(row.id))!);
   }
 
-  private async refreshList(portfolioId: string): Promise<void> {
+  /** False when the visitor's listing quota stopped a needed listing: the page then shows only known documents. */
+  private refreshList(portfolioId: string, ipKey: string): Promise<boolean> {
+    // Concurrent visits and polls share one listing call.
+    const running = this.listing.get(portfolioId);
+    if (running) return running;
+    const run = this.doRefresh(portfolioId, ipKey).finally(() =>
+      this.listing.delete(portfolioId),
+    );
+    this.listing.set(portfolioId, run);
+    return run;
+  }
+
+  private async doRefresh(
+    portfolioId: string,
+    ipKey: string,
+  ): Promise<boolean> {
     const { listedAt, failedAt } =
       await this.documents.listingState(portfolioId);
     const now = new Date();
     if (listedAt && now.getTime() - listedAt.getTime() < REFRESH_AFTER_MS)
-      return;
+      return true;
     if (failedAt && now.getTime() - failedAt.getTime() < RETRY_AFTER_FAILURE_MS)
-      return;
+      return true;
+    if (!this.listingQuota.tryTake(ipKey, now)) return false;
     try {
       await this.documents.upsertListed(
         portfolioId,
@@ -233,5 +257,6 @@ export class ProcessesController {
       );
       await this.documents.markFailed(portfolioId);
     }
+    return true;
   }
 }

@@ -30,7 +30,8 @@ export function pickDocuments(rows: DocumentRow[]): DocumentRow[] {
       r.source === 'secop' &&
       r.extension === 'pdf' &&
       r.status !== 'listed' &&
-      r.status !== 'unsupported',
+      r.status !== 'unsupported' &&
+      r.status !== 'skipped',
   );
   let total = handled.reduce((n, r) => n + (r.sizeBytes ?? 0), 0);
   const picked: DocumentRow[] = [];
@@ -51,6 +52,8 @@ export class DocumentFetchService implements OnModuleInit {
   private readonly queued = new Set<string>();
   private readonly scheduling = new Set<Promise<unknown>>();
   private tail: Promise<void> = Promise.resolve();
+  // Uploads never contact SECOP, so they must not wait behind its downloads.
+  private uploadTail: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly repo: DocumentsRepository,
@@ -74,13 +77,13 @@ export class DocumentFetchService implements OnModuleInit {
   /** Resolves when everything queued so far is done. */
   async idle(): Promise<void> {
     await Promise.all(this.scheduling);
-    await this.tail;
+    await Promise.all([this.tail, this.uploadTail]);
   }
 
-  /** Runs `ingest` in the same one-at-a-time queue as downloads and resolves with its result. */
+  /** Runs `ingest` one upload at a time, apart from the download queue, and resolves with its result. */
   ingestQueued(documentId: string, bytes: Uint8Array): Promise<DocumentStatus> {
-    const run = this.tail.then(() => this.ingest(documentId, bytes));
-    this.tail = run.then(
+    const run = this.uploadTail.then(() => this.ingest(documentId, bytes));
+    this.uploadTail = run.then(
       () => {},
       () => {},
     );
@@ -109,6 +112,17 @@ export class DocumentFetchService implements OnModuleInit {
     }
     // No await between the filter and the add, so two visitors cannot both queue a document.
     const picked = pickDocuments(rows).filter((r) => !this.queued.has(r.id));
+    // Readable PDFs the caps left out: settle them so the page stops showing "reading".
+    for (const r of rows) {
+      if (
+        r.status === 'listed' &&
+        r.extension === 'pdf' &&
+        (r.sizeBytes ?? 0) <= MAX_PDF_BYTES &&
+        !this.queued.has(r.id) &&
+        !picked.includes(r)
+      )
+        await this.repo.setStatus(r.id, 'skipped');
+    }
     for (const r of picked) this.queued.add(r.id);
     try {
       for (const r of picked) await this.repo.setStatus(r.id, 'pending');
