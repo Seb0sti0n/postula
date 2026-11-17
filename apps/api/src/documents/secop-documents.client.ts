@@ -36,12 +36,22 @@ export class SecopDocumentsClient {
   async list(portfolioId: string, now: Date): Promise<DocumentRef[]> {
     const year = Number(bogotaNowFloating(now).slice(0, 4));
     const refs: DocumentRef[] = [];
+    // SECOP sometimes lists one file twice under different ids: same name, size and upload time.
+    const seen = new Set<string>();
     for (const dataset of [year, year - 1].flatMap(
       (y) => DATASET_BY_YEAR[y] ?? [],
     )) {
       for (const row of await this.getRows(dataset, portfolioId)) {
         const ref = toRef(row);
-        if (ref) refs.push(ref);
+        if (!ref) continue;
+        const key = JSON.stringify([
+          ref.name,
+          ref.sizeBytes,
+          ref.uploadedAt?.getTime(),
+        ]);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        refs.push(ref);
       }
     }
     return refs;

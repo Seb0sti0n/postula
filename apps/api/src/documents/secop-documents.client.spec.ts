@@ -77,6 +77,14 @@ describe('SecopDocumentsClient', () => {
     ]);
   });
 
+  it('keeps one copy of a file SECOP lists twice under different ids', async () => {
+    const copy = { ...row, id_documento: '999' };
+    const other = { ...row, id_documento: '1000', tamanno_archivo: '42' };
+    const { fetchFn } = fakeFetch([[row, copy, other], []]);
+    const refs = await new SecopDocumentsClient(fetchFn, null).list('x', NOW);
+    expect(refs.map((r) => r.id)).toEqual(['855919653', '1000']);
+  });
+
   it('sends the honest user agent and the app token', async () => {
     const { fetchFn, calls } = fakeFetch([[], []]);
     await new SecopDocumentsClient(fetchFn, 'tok').list('x', NOW);
