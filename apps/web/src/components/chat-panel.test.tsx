@@ -48,6 +48,21 @@ const setup = (
   );
 
 describe('ChatPanel', () => {
+  it('only the latest answer is a live region', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(ndjson(answer)));
+    const { container } = setup();
+    for (const q of ['uno', 'dos'])
+      await userEvent.type(screen.getByLabelText(PLACEHOLDER), `${q}{Enter}`);
+    await screen.findAllByRole('link', { name: '[1]' });
+    const live = container.querySelectorAll('[aria-live="polite"]');
+    expect(live).toHaveLength(1);
+    expect(live[0]!.textContent).toContain('[1]');
+    expect(live[0]!.getAttribute('aria-busy')).toBe('false');
+    expect(
+      container.querySelector('section > div')!.hasAttribute('aria-live'),
+    ).toBe(false);
+  });
+
   it('streams an answer with linked citations', async () => {
     fetchMock.mockResolvedValue(ndjson(answer));
     setup();

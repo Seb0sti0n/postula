@@ -161,10 +161,16 @@ export function ChatPanel({
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">Pregunta sobre este proceso</h2>
-      <div aria-live="polite" className="space-y-3">
+      <div className="space-y-3">
         {state.turns.map((t, i) => (
           <p
             key={i}
+            {...(i === state.turns.length - 1 && t.role === 'assistant'
+              ? {
+                  'aria-live': 'polite' as const,
+                  'aria-busy': state.status === 'answering',
+                }
+              : {})}
             className={
               t.role === 'user'
                 ? 'ml-auto w-fit max-w-full whitespace-pre-wrap break-words rounded-lg bg-gray-100 px-4 py-2 dark:bg-gray-800'

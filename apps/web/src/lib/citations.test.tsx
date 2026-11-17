@@ -31,5 +31,8 @@ describe('renderCitations', () => {
   it('an upload source is not a link', () => {
     render(<p>{renderCitations('Dato [1]', [{ ...secop, url: null }])}</p>);
     expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('[1]').getAttribute('title')).toBe(
+      'pliego.pdf, página 3',
+    );
   });
 });

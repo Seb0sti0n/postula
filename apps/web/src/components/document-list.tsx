@@ -8,6 +8,7 @@ const STATUS_TEXT: Record<DocumentStatus, string> = {
   failed: 'No se pudo descargar',
   'too-large': 'Muy grande para leerlo aquí',
   unsupported: 'Solo enlace',
+  skipped: 'No leído (límite por proceso)',
 };
 
 export function DocumentList({ documents }: { documents: DocumentView[] }) {
@@ -37,7 +38,9 @@ export function DocumentList({ documents }: { documents: DocumentView[] }) {
             <span className="min-w-0 break-words font-medium">{d.name}</span>
           )}
           <span className="text-sm text-gray-600 dark:text-gray-400">
-            {STATUS_TEXT[d.status]}
+            {d.status === 'failed' && d.source === 'upload'
+              ? 'No se pudo leer'
+              : STATUS_TEXT[d.status]}
           </span>
         </li>
       ))}

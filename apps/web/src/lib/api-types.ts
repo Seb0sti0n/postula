@@ -39,7 +39,8 @@ export type DocumentStatus =
   | 'no-text'
   | 'failed'
   | 'too-large'
-  | 'unsupported';
+  | 'unsupported'
+  | 'skipped';
 
 // Mirrors DocumentView in apps/api/src/processes/processes.controller.ts.
 export type DocumentView = {

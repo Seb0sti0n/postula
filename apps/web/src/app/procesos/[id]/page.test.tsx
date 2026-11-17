@@ -103,6 +103,17 @@ describe('ProcessPage', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('skipped documents are settled: no polling, upload box shown', async () => {
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(Response.json(detail('failed', 'skipped'))),
+    );
+    render(<ProcessPage />);
+    await screen.findByText('No leído (límite por proceso)');
+    expect(screen.getByLabelText('Subir PDF')).toBeTruthy();
+    await tick(10_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('stops polling on unmount', async () => {
     fetchMock.mockImplementation(() =>
       Promise.resolve(Response.json(detail('pending'))),

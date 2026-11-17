@@ -31,12 +31,18 @@ describe('DocumentList', () => {
       ['failed', 'No se pudo descargar'],
       ['too-large', 'Muy grande para leerlo aquí'],
       ['unsupported', 'Solo enlace'],
+      ['skipped', 'No leído (límite por proceso)'],
     ];
     render(<DocumentList documents={cases.map(([s]) => doc(s))} />);
     for (const [s, text] of cases) {
       const row = screen.getByText(`doc-${s}`).closest('li')!;
       expect(row.textContent).toContain(text);
     }
+  });
+
+  it('a failed upload says it could not be read', () => {
+    render(<DocumentList documents={[doc('failed', { source: 'upload' })]} />);
+    expect(screen.getByText('No se pudo leer')).toBeTruthy();
   });
 
   it('links SECOP documents in a new tab', () => {
