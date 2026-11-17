@@ -48,6 +48,13 @@ const setup = (
   );
 
 describe('ChatPanel', () => {
+  it('the live region is mounted before the answer arrives', () => {
+    const { container } = setup();
+    const live = container.querySelector('[aria-live="polite"]');
+    expect(live).not.toBeNull();
+    expect(live!.textContent).toBe('');
+  });
+
   it('only the latest answer is a live region', async () => {
     fetchMock.mockImplementation(() => Promise.resolve(ndjson(answer)));
     const { container } = setup();

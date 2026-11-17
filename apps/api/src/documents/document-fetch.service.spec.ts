@@ -132,6 +132,33 @@ describe('DocumentFetchService', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 
+  it('two schedules download each document once when some are skipped', async () => {
+    await repo.upsertListed(
+      'P1',
+      Array.from({ length: 10 }, (_, i) => ref(`d${i}`)),
+    );
+    // Both visits read the rows before either queues anything.
+    let reads = 0;
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    const gated = Object.create(repo, {
+      listForProcess: {
+        value: async (id: string, clientId: string | null) => {
+          const rows = await repo.listForProcess(id, clientId);
+          if (++reads === 2) open();
+          await gate;
+          return rows;
+        },
+      },
+    }) as DocumentsRepository;
+    const fetchFn = vi.fn(async () => pdfResponse(fixture('no-text.pdf')));
+    const service = new DocumentFetchService(gated, fetchFn as never);
+    service.schedule('P1');
+    service.schedule('P1');
+    await service.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(8);
+  });
+
   it('downloads run one at a time', async () => {
     await repo.upsertListed('P1', [ref('d1'), ref('d2')]);
     await repo.upsertListed('P2', [ref('d3')]);

@@ -158,30 +158,29 @@ export function ChatPanel({
     });
   };
 
+  const lastTurn = state.turns.at(-1);
+  const answer = lastTurn?.role === 'assistant' ? lastTurn : null;
+  const history = answer ? state.turns.slice(0, -1) : state.turns;
+
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">Pregunta sobre este proceso</h2>
       <div className="space-y-3">
-        {state.turns.map((t, i) => (
-          <p
-            key={i}
-            {...(i === state.turns.length - 1 && t.role === 'assistant'
-              ? {
-                  'aria-live': 'polite' as const,
-                  'aria-busy': state.status === 'answering',
-                }
-              : {})}
-            className={
-              t.role === 'user'
-                ? 'ml-auto w-fit max-w-full whitespace-pre-wrap break-words rounded-lg bg-gray-100 px-4 py-2 dark:bg-gray-800'
-                : 'whitespace-pre-wrap break-words'
-            }
-          >
+        {history.map((t, i) => (
+          <p key={i} className={turnClass(t)}>
             {t.role === 'user'
               ? t.content
               : renderCitations(t.content, t.sources)}
           </p>
         ))}
+        {/* Always mounted, so the first words of an answer are announced too. */}
+        <div aria-live="polite" aria-busy={state.status === 'answering'}>
+          {answer && (
+            <p className={turnClass(answer)}>
+              {renderCitations(answer.content, answer.sources)}
+            </p>
+          )}
+        </div>
         {state.status === 'error' && (
           <div className="space-y-2">
             <p>{DISABLED_TEXT.error}</p>
@@ -232,4 +231,10 @@ export function ChatPanel({
       </button>
     </section>
   );
+}
+
+function turnClass(t: ChatTurn): string {
+  return t.role === 'user'
+    ? 'ml-auto w-fit max-w-full whitespace-pre-wrap break-words rounded-lg bg-gray-100 px-4 py-2 dark:bg-gray-800'
+    : 'whitespace-pre-wrap break-words';
 }

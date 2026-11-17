@@ -112,19 +112,18 @@ export class DocumentFetchService implements OnModuleInit {
     }
     // No await between the filter and the add, so two visitors cannot both queue a document.
     const picked = pickDocuments(rows).filter((r) => !this.queued.has(r.id));
-    // Readable PDFs the caps left out: settle them so the page stops showing "reading".
-    for (const r of rows) {
-      if (
-        r.status === 'listed' &&
-        r.extension === 'pdf' &&
-        (r.sizeBytes ?? 0) <= MAX_PDF_BYTES &&
-        !this.queued.has(r.id) &&
-        !picked.includes(r)
-      )
-        await this.repo.setStatus(r.id, 'skipped');
-    }
     for (const r of picked) this.queued.add(r.id);
     try {
+      // Readable PDFs the caps left out: settle them so the page stops showing "reading".
+      for (const r of rows) {
+        if (
+          r.status === 'listed' &&
+          r.extension === 'pdf' &&
+          (r.sizeBytes ?? 0) <= MAX_PDF_BYTES &&
+          !this.queued.has(r.id)
+        )
+          await this.repo.setStatus(r.id, 'skipped');
+      }
       for (const r of picked) await this.repo.setStatus(r.id, 'pending');
     } catch (err) {
       for (const r of picked) this.queued.delete(r.id);
