@@ -5,6 +5,12 @@
 Postula helps Colombian small and medium companies find SECOP II public procurement processes they
 can actually bid on. It is open source and under construction.
 
+<p align="center">
+  <img src="docs/demo.gif" width="400" alt="A pyme picks its activity, sees matching open processes, and opens one to see the entity's contract history">
+</p>
+
+<sub>Recorded locally in free mode (no Anthropic key): results are not AI-ranked and the chat is off.</sub>
+
 What exists today:
 
 - A NestJS service that mirrors every biddable open process from
@@ -16,6 +22,10 @@ What exists today:
   first visit reads up to 8 of the process's PDFs (the likeliest pliegos first); anyone can upload
   a PDF the process is missing. Answers cite the document and page, and say so when the documents
   don't cover the question.
+- On each process page, the contracting entity's track record: its competitive contracts since
+  January of last year, how many went to pymes, the typical value and who wins most often.
+- An optional "improve your results" profile (RUP, experience, financial indicators,
+  certifications) that the chat uses to judge whether the company meets a process's requirements.
 
 The design is in
 [docs/superpowers/specs/2026-11-12-postula-design.md](docs/superpowers/specs/2026-11-12-postula-design.md)
