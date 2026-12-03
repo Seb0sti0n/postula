@@ -3,7 +3,12 @@
 import { useState } from 'react';
 import type { CompanyProfile } from '@/lib/api-types';
 import { BUDGET_RANGES } from '@/lib/budget-ranges';
+import {
+  EMPTY_QUALIFICATIONS,
+  type Qualifications,
+} from '@/lib/qualifications';
 import { CategoryPicker, type CategoryOption } from './category-picker';
+import { QualificationsFields } from './qualifications-fields';
 
 const MAX_DESCRIPTION = 1000;
 
@@ -11,13 +16,16 @@ export function ProfileForm({
   categories,
   departments,
   initial,
+  initialQualifications = EMPTY_QUALIFICATIONS,
   onSubmit,
 }: {
   categories: readonly CategoryOption[];
   departments: readonly string[];
   initial?: Partial<CompanyProfile>;
-  onSubmit: (profile: CompanyProfile) => void;
+  initialQualifications?: Qualifications;
+  onSubmit: (profile: CompanyProfile, qualifications: Qualifications) => void;
 }) {
+  const [qualifications, setQualifications] = useState(initialQualifications);
   const [categoryIds, setCategoryIds] = useState(initial?.categoryIds ?? []);
   const [description, setDescription] = useState(initial?.description ?? '');
   const [selectedDeps, setSelectedDeps] = useState(initial?.departments ?? []);
@@ -39,13 +47,16 @@ export function ProfileForm({
         e.preventDefault();
         if (categoryIds.length === 0) return;
         const { minCop, maxCop } = BUDGET_RANGES[budget]!;
-        onSubmit({
-          categoryIds,
-          description: description.trim(),
-          departments: selectedDeps,
-          minCop,
-          maxCop,
-        });
+        onSubmit(
+          {
+            categoryIds,
+            description: description.trim(),
+            departments: selectedDeps,
+            minCop,
+            maxCop,
+          },
+          qualifications,
+        );
       }}
     >
       <CategoryPicker
@@ -121,6 +132,24 @@ export function ProfileForm({
           ))}
         </select>
       </div>
+
+      <details
+        id="mejora"
+        open={location.hash === '#mejora'}
+        className="rounded-lg border border-gray-400 px-3 py-2"
+      >
+        <summary className="cursor-pointer text-lg font-semibold">
+          Mejora tus resultados (opcional)
+        </summary>
+        <p className="pt-2 text-sm text-gray-600">
+          Estos datos se guardan solo en este navegador y se envían con tus
+          preguntas al chat.
+        </p>
+        <QualificationsFields
+          value={qualifications}
+          onChange={setQualifications}
+        />
+      </details>
 
       <button
         type="submit"

@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { EMPTY_QUALIFICATIONS } from '@/lib/qualifications';
 import { ProfileForm } from './profile-form';
 
 const categories = [
@@ -72,13 +73,16 @@ describe('ProfileForm', () => {
       '$50 a $500 millones',
     );
     await user.click(submit());
-    expect(onSubmit).toHaveBeenCalledWith({
-      categoryIds: ['aseo'],
-      description: '',
-      departments: [],
-      minCop: 50_000_000,
-      maxCop: 500_000_000,
-    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      {
+        categoryIds: ['aseo'],
+        description: '',
+        departments: [],
+        minCop: 50_000_000,
+        maxCop: 500_000_000,
+      },
+      EMPTY_QUALIFICATIONS,
+    );
   });
 
   it('Todo el país submits no departments', async () => {
@@ -110,13 +114,16 @@ describe('ProfileForm', () => {
       true,
     );
     await user.click(submit());
-    expect(onSubmit).toHaveBeenCalledWith({
-      categoryIds: ['software'],
-      description: 'hacemos apps',
-      departments: ['Huila'],
-      minCop: null,
-      maxCop: 50_000_000,
-    });
+    expect(onSubmit).toHaveBeenCalledWith(
+      {
+        categoryIds: ['software'],
+        description: 'hacemos apps',
+        departments: ['Huila'],
+        minCop: null,
+        maxCop: 50_000_000,
+      },
+      EMPTY_QUALIFICATIONS,
+    );
   });
 
   it('Enter in the search box does not submit the form', async () => {
@@ -144,5 +151,41 @@ describe('ProfileForm', () => {
         .getByText('No encontramos esa actividad.')
         .closest('[aria-live="polite"]'),
     ).toBeTruthy();
+  });
+
+  it('the optional section is collapsed and labelled', () => {
+    setup();
+    const details = document.getElementById('mejora') as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    expect(details.querySelector('summary')!.textContent).toBe(
+      'Mejora tus resultados (opcional)',
+    );
+    expect(
+      screen.getByText(
+        'Estos datos se guardan solo en este navegador y se envían con tus preguntas al chat.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('submits the qualifications with the profile', async () => {
+    const { user, onSubmit } = setup({ categoryIds: ['aseo'] });
+    await user.type(screen.getByLabelText(/Años de experiencia/), '5');
+    await user.type(
+      screen.getByLabelText(/Códigos UNSPSC/),
+      '43211500, 81111500',
+    );
+    await user.click(screen.getByLabelText('Sí'));
+    await user.click(submit());
+    expect(onSubmit.mock.calls[0]![1]).toEqual({
+      rupRegistered: true,
+      rupCodes: ['43211500', '81111500'],
+      yearsExperience: 5,
+      pastContracts: '',
+      assetsCop: null,
+      liquidityRatio: null,
+      debtRatio: null,
+      teamSize: null,
+      certifications: '',
+    });
   });
 });

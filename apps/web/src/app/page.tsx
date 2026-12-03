@@ -8,6 +8,13 @@ import type { CategoryOption } from '@/components/category-picker';
 import { failMatch, initialMatchState, reduceMatch } from '@/lib/match-state';
 import { readMatchStream } from '@/lib/match-stream';
 import { loadProfile, saveProfile } from '@/lib/profile-storage';
+import {
+  EMPTY_QUALIFICATIONS,
+  hasQualifications,
+  loadQualifications,
+  saveQualifications,
+  type Qualifications,
+} from '@/lib/qualifications';
 
 type Options = { categories: CategoryOption[]; departments: string[] };
 
@@ -21,6 +28,7 @@ export default function Home() {
   const [options, setOptions] = useState<Options | null>(null);
   const [optionsFailed, setOptionsFailed] = useState(false);
   const [profile, setProfile] = useState<Partial<CompanyProfile> | null>(null);
+  const [qualifications, setQualifications] = useState(EMPTY_QUALIFICATIONS);
   const [editing, setEditing] = useState(true);
   const [state, setState] = useState(initialMatchState);
   const abortRef = useRef<AbortController | null>(null);
@@ -71,8 +79,11 @@ export default function Home() {
           new Set(categories.map((c) => c.id)),
           new Set(departments),
         );
+        setQualifications(loadQualifications());
         if (saved && saved.categoryIds?.length) {
           setProfile(saved);
+          // A link to the optional section wants the form, not the results.
+          if (location.hash === '#mejora') return;
           setEditing(false);
           void search(saved as CompanyProfile);
         }
@@ -91,8 +102,10 @@ export default function Home() {
     };
   }, [loadOptions]);
 
-  const submit = (p: CompanyProfile) => {
+  const submit = (p: CompanyProfile, q: Qualifications) => {
     saveProfile(p);
+    saveQualifications(q);
+    setQualifications(q);
     setProfile(p);
     setEditing(false);
     void search(p);
@@ -125,6 +138,7 @@ export default function Home() {
           categories={options.categories}
           departments={options.departments}
           initial={profile ?? undefined}
+          initialQualifications={qualifications}
           onSubmit={submit}
         />
       ) : (
@@ -136,6 +150,22 @@ export default function Home() {
           >
             Editar perfil
           </button>
+          {!hasQualifications(qualifications) && (
+            <p className="rounded-lg border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-100">
+              {/* Set the hash first: the form reads it when it mounts. */}
+              <a
+                href="#mejora"
+                onClick={() => {
+                  history.replaceState(null, '', '#mejora');
+                  setEditing(true);
+                }}
+                className="underline"
+              >
+                Completa tu perfil (RUP, experiencia, indicadores) para que el
+                chat pueda decirte si cumples los requisitos.
+              </a>
+            </p>
+          )}
           <MatchList
             state={state}
             onRetry={() => profile && void search(profile as CompanyProfile)}

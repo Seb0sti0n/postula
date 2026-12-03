@@ -25,6 +25,18 @@ const PROFILE = {
   maxCop: null,
 };
 
+const EMPTY = {
+  rupRegistered: null,
+  rupCodes: [],
+  yearsExperience: null,
+  pastContracts: '',
+  assetsCop: null,
+  liquidityRatio: null,
+  debtRatio: null,
+  teamSize: null,
+  certifications: '',
+};
+
 const json = (b: unknown) => Response.json(b);
 const ndjson = (...events: unknown[]) =>
   new Response(events.map((e) => JSON.stringify(e) + '\n').join(''));
@@ -163,5 +175,59 @@ describe('Home', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(posts.filter((p) => !p.signal.aborted)).toHaveLength(1);
     expect(posts).toHaveLength(1);
+  });
+
+  const NUDGE =
+    'Completa tu perfil (RUP, experiencia, indicadores) para que el chat pueda decirte si cumples los requisitos.';
+  const done = () =>
+    ndjson(
+      { type: 'candidates', processes: [proc('a')] },
+      { type: 'match', id: 'a', reason: 'r' },
+      { type: 'done', degraded: false },
+    );
+
+  it('the search request does not carry qualifications', async () => {
+    store();
+    localStorage.setItem(
+      'postula.qualifications.v1',
+      JSON.stringify({ ...EMPTY, yearsExperience: 5 }),
+    );
+    let body = '';
+    onPost = (init) => {
+      body = init.body as string;
+      return done();
+    };
+    render(<Home />);
+    await screen.findByText('REF-a');
+    expect(Object.keys(JSON.parse(body)).sort()).toEqual(
+      Object.keys(PROFILE).sort(),
+    );
+  });
+
+  it('nudges while qualifications are empty', async () => {
+    store();
+    onPost = done;
+    const { unmount } = render(<Home />);
+    await screen.findByText('REF-a');
+    expect(screen.getByText(NUDGE)).toBeTruthy();
+    unmount();
+    localStorage.setItem(
+      'postula.qualifications.v1',
+      JSON.stringify({ ...EMPTY, yearsExperience: 5 }),
+    );
+    render(<Home />);
+    await screen.findByText('REF-a');
+    expect(screen.queryByText(NUDGE)).toBeNull();
+  });
+
+  it('opening /#mejora opens the optional section', async () => {
+    store();
+    history.replaceState(null, '', '/#mejora');
+    render(<Home />);
+    await screen.findByText('Mejora tus resultados (opcional)');
+    expect((document.getElementById('mejora') as HTMLDetailsElement).open).toBe(
+      true,
+    );
+    history.replaceState(null, '', '/');
   });
 });
