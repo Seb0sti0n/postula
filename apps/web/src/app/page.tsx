@@ -103,6 +103,7 @@ export default function Home() {
   }, [loadOptions]);
 
   const submit = (p: CompanyProfile, q: Qualifications) => {
+    history.replaceState(null, '', location.pathname); // drop #mejora so reload and Back show results
     saveProfile(p);
     saveQualifications(q);
     setQualifications(q);

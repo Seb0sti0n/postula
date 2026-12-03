@@ -27,15 +27,44 @@ export const EMPTY_QUALIFICATIONS: Qualifications = {
 
 export const hasQualifications = (q: Qualifications): boolean =>
   Object.values(q).some((v) =>
-    Array.isArray(v) ? v.length > 0 : v !== null && v !== '',
+    Array.isArray(v)
+      ? v.length > 0
+      : typeof v === 'string'
+        ? v.trim() !== ''
+        : v !== null,
   );
 
-/** Keeps what the API accepts: unique 8-digit codes, at most 20. */
-export const parseCodes = (text: string): string[] =>
-  [...new Set(text.split(/[,\s]+/).filter((c) => /^\d{8}$/.test(c)))].slice(
-    0,
-    20,
-  );
+const MAX_CODES = 20;
+
+/** Splits typed text into what the API accepts (unique 6 or 8-digit codes, at most 20) and the rest. */
+export function parseCodes(text: string): {
+  codes: string[];
+  ignored: string[];
+} {
+  const codes: string[] = [];
+  const ignored: string[] = [];
+  for (const t of text.split(/[,\s]+/).filter(Boolean)) {
+    const ok =
+      /^\d{6}(\d{2})?$/.test(t) &&
+      !codes.includes(t) &&
+      codes.length < MAX_CODES;
+    (ok ? codes : ignored).push(t);
+  }
+  return { codes, ignored };
+}
+
+// Bounds of the numeric fields, shared with the form's inputs; no max means unbounded.
+export const NUMBER_LIMITS: Record<
+  'yearsExperience' | 'assetsCop' | 'liquidityRatio' | 'debtRatio' | 'teamSize',
+  { max?: number; int: boolean }
+> = {
+  yearsExperience: { max: 100, int: true },
+  assetsCop: { max: Number.MAX_SAFE_INTEGER, int: true },
+  liquidityRatio: { int: false },
+  debtRatio: { max: 1000, int: false },
+  teamSize: { max: 100000, int: true },
+};
+export const TEXT_MAX = { pastContracts: 1000, certifications: 500 } as const;
 
 export function saveQualifications(q: Qualifications): void {
   try {
@@ -45,13 +74,15 @@ export function saveQualifications(q: Qualifications): void {
   }
 }
 
-const num = (v: unknown, max: number, int: boolean): number | null =>
-  typeof v === 'number' &&
-  v >= 0 &&
-  v <= max &&
-  (int ? Number.isInteger(v) : Number.isFinite(v))
+const num = (v: unknown, key: keyof typeof NUMBER_LIMITS): number | null => {
+  const { int, max } = NUMBER_LIMITS[key];
+  return typeof v === 'number' &&
+    v >= 0 &&
+    (max === undefined || v <= max) &&
+    (int ? Number.isInteger(v) : Number.isFinite(v))
     ? v
     : null;
+};
 const text = (v: unknown, max: number): string =>
   typeof v === 'string' ? v.slice(0, max) : '';
 
@@ -71,14 +102,15 @@ export function loadQualifications(): Qualifications {
         typeof q.rupRegistered === 'boolean' ? q.rupRegistered : null,
       rupCodes: Array.isArray(q.rupCodes)
         ? parseCodes(q.rupCodes.filter((c) => typeof c === 'string').join(' '))
+            .codes
         : [],
-      yearsExperience: num(q.yearsExperience, 100, true),
-      pastContracts: text(q.pastContracts, 1000),
-      assetsCop: num(q.assetsCop, Number.MAX_SAFE_INTEGER, true),
-      liquidityRatio: num(q.liquidityRatio, Infinity, false),
-      debtRatio: num(q.debtRatio, 1000, false),
-      teamSize: num(q.teamSize, 100000, true),
-      certifications: text(q.certifications, 500),
+      yearsExperience: num(q.yearsExperience, 'yearsExperience'),
+      pastContracts: text(q.pastContracts, TEXT_MAX.pastContracts),
+      assetsCop: num(q.assetsCop, 'assetsCop'),
+      liquidityRatio: num(q.liquidityRatio, 'liquidityRatio'),
+      debtRatio: num(q.debtRatio, 'debtRatio'),
+      teamSize: num(q.teamSize, 'teamSize'),
+      certifications: text(q.certifications, TEXT_MAX.certifications),
     };
   } catch {
     return EMPTY_QUALIFICATIONS;

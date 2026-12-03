@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const qualificationsSchema = z.object({
   rupRegistered: z.boolean().nullable(),
   rupCodes: z
-    .array(z.string().regex(/^\d{8}$/))
+    .array(z.string().regex(/^\d{6}(\d{2})?$/))
     .max(20)
     .refine((c) => new Set(c).size === c.length, 'Repeated code'),
   yearsExperience: z.number().int().min(0).max(100).nullable(),

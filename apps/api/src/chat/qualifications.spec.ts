@@ -1,16 +1,6 @@
 import { qualificationsSchema, qualificationsText } from './qualifications.js';
+import { empty } from './qualifications.fixture.js';
 
-const empty = {
-  rupRegistered: null,
-  rupCodes: [],
-  yearsExperience: null,
-  pastContracts: '',
-  assetsCop: null,
-  liquidityRatio: null,
-  debtRatio: null,
-  teamSize: null,
-  certifications: '',
-};
 const full = {
   rupRegistered: true,
   rupCodes: ['43211500'],
@@ -32,10 +22,18 @@ describe('qualificationsSchema', () => {
     expect(qualificationsSchema.safeParse(empty).success).toBe(true);
   });
 
-  it('rejects a code that is not 8 digits', () => {
+  it('rejects a code that is not 6 or 8 digits', () => {
+    for (const code of ['4321', '4321150'])
+      expect(
+        qualificationsSchema.safeParse({ ...empty, rupCodes: [code] }).success,
+      ).toBe(false);
+  });
+
+  it('accepts a 6-digit RUP class', () => {
     expect(
-      qualificationsSchema.safeParse({ ...empty, rupCodes: ['4321'] }).success,
-    ).toBe(false);
+      qualificationsSchema.safeParse({ ...empty, rupCodes: ['432115'] })
+        .success,
+    ).toBe(true);
   });
 
   it('rejects repeated codes', () => {

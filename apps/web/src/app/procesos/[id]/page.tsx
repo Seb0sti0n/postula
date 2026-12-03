@@ -19,7 +19,6 @@ import { loadProfile } from '@/lib/profile-storage';
 import {
   EMPTY_QUALIFICATIONS,
   loadQualifications,
-  type Qualifications,
 } from '@/lib/qualifications';
 
 const POLL_MS = 3000;
@@ -42,7 +41,7 @@ function ProcessView() {
   const [now, setNow] = useState<Date | null>(null);
   const [profile, setProfile] = useState<Partial<CompanyProfile> | null>(null);
   const [qualifications, setQualifications] =
-    useState<Qualifications>(EMPTY_QUALIFICATIONS);
+    useState(EMPTY_QUALIFICATIONS);
 
   useEffect(() => {
     // The chat only uses the profile for relevance: without it (or offline) it still works.

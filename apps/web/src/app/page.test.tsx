@@ -2,6 +2,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EMPTY_QUALIFICATIONS } from '@/lib/qualifications';
 import Home from './page';
 
 const CATS = [{ id: 'c1', name: 'Aseo', description: 'Insumos de aseo' }];
@@ -23,18 +24,6 @@ const PROFILE = {
   departments: ['Meta'],
   minCop: null,
   maxCop: null,
-};
-
-const EMPTY = {
-  rupRegistered: null,
-  rupCodes: [],
-  yearsExperience: null,
-  pastContracts: '',
-  assetsCop: null,
-  liquidityRatio: null,
-  debtRatio: null,
-  teamSize: null,
-  certifications: '',
 };
 
 const json = (b: unknown) => Response.json(b);
@@ -190,7 +179,7 @@ describe('Home', () => {
     store();
     localStorage.setItem(
       'postula.qualifications.v1',
-      JSON.stringify({ ...EMPTY, yearsExperience: 5 }),
+      JSON.stringify({ ...EMPTY_QUALIFICATIONS, yearsExperience: 5 }),
     );
     let body = '';
     onPost = (init) => {
@@ -213,7 +202,7 @@ describe('Home', () => {
     unmount();
     localStorage.setItem(
       'postula.qualifications.v1',
-      JSON.stringify({ ...EMPTY, yearsExperience: 5 }),
+      JSON.stringify({ ...EMPTY_QUALIFICATIONS, yearsExperience: 5 }),
     );
     render(<Home />);
     await screen.findByText('REF-a');
@@ -229,5 +218,17 @@ describe('Home', () => {
       true,
     );
     history.replaceState(null, '', '/');
+  });
+
+  it('submitting from /#mejora clears the hash', async () => {
+    store();
+    onPost = done;
+    history.replaceState(null, '', '/#mejora');
+    render(<Home />);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Ver procesos' }),
+    );
+    await screen.findByText('REF-a');
+    expect(location.hash).toBe('');
   });
 });

@@ -4,7 +4,8 @@ import {
   buildChatSystem,
   lastMessages,
 } from './chat-prompt.js';
-import { qualificationsText, type Qualifications } from './qualifications.js';
+import { empty } from './qualifications.fixture.js';
+import { qualificationsText } from './qualifications.js';
 
 const process = {
   id: 'p1',
@@ -47,18 +48,6 @@ describe('buildChatSystem', () => {
 });
 
 describe('buildChatSystem qualifications', () => {
-  const empty: Qualifications = {
-    rupRegistered: null,
-    rupCodes: [],
-    yearsExperience: null,
-    pastContracts: '',
-    assetsCop: null,
-    liquidityRatio: null,
-    debtRatio: null,
-    teamSize: null,
-    certifications: '',
-  };
-
   it('adds the company qualifications', () => {
     const q = { ...empty, rupRegistered: true, yearsExperience: 5 };
     expect(buildChatSystem(process, [], undefined, q)).toContain(

@@ -4,6 +4,7 @@ import {
   EMPTY_QUALIFICATIONS,
   hasQualifications,
   loadQualifications,
+  parseCodes,
   saveQualifications,
   type Qualifications,
 } from './qualifications';
@@ -63,5 +64,25 @@ describe('qualifications storage', () => {
     expect(hasQualifications({ ...EMPTY_QUALIFICATIONS, teamSize: 0 })).toBe(
       true,
     );
+  });
+
+  it('hasQualifications treats whitespace-only text as empty', () => {
+    expect(
+      hasQualifications({ ...EMPTY_QUALIFICATIONS, pastContracts: '  ' }),
+    ).toBe(false);
+  });
+
+  it('parseCodes accepts 6 and 8 digits and reports what it ignores', () => {
+    expect(parseCodes('432115, 43211500 1234567 abc 432115 4321')).toEqual({
+      codes: ['432115', '43211500'],
+      ignored: ['1234567', 'abc', '432115', '4321'],
+    });
+  });
+
+  it('parseCodes ignores codes past 20', () => {
+    const text = Array.from({ length: 21 }, (_, i) => 432115 + i).join(' ');
+    const { codes, ignored } = parseCodes(text);
+    expect(codes).toHaveLength(20);
+    expect(ignored).toEqual(['432135']);
   });
 });
