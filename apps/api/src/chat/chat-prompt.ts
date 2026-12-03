@@ -3,6 +3,7 @@ import type { LlmMessage } from '../llm/llm.js';
 import type { ProcessRecord } from '../processes/processes.repository.js';
 import { defang, excerptBlock, processBlock } from '../matching/prompt-text.js';
 import { profileText, type CompanyProfile } from '../matching/profile.js';
+import { qualificationsText, type Qualifications } from './qualifications.js';
 
 export const NOT_FOUND_ANSWER =
   'No encuentro esa información en los documentos de este proceso.';
@@ -21,7 +22,9 @@ export function buildChatSystem(
   process: ProcessRecord,
   sources: ChunkHit[],
   profile?: CompanyProfile,
+  qualifications?: Qualifications,
 ): string {
+  const qualified = qualifications && qualificationsText(qualifications);
   const excerpts = sources.length
     ? sources
         .map((s, i) => excerptBlock(i + 1, s.documentName, s.page, s.text))
@@ -35,6 +38,10 @@ export function buildChatSystem(
     profile
       ? `The visitor's company (for judging fit):\n${defang(profileText(profile))}`
       : '',
+    qualified
+      ? `The visitor's company qualifications (for judging fit):\n${defang(qualified)}`
+      : '',
+    `When a question about fit needs company data that is not given above, say which company data is missing and suggest adding it under "Mejora tus resultados".`,
     `Excerpts:\n${excerpts}`,
   ]
     .filter(Boolean)

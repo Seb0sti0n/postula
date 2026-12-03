@@ -64,7 +64,12 @@ export class ChatService {
     if (cause) return yield { type: 'done', degraded: true, cause };
     const deltas = this.llm!.streamText({
       model: config.rerankModel,
-      system: buildChatSystem(process, hits, request.profile),
+      system: buildChatSystem(
+        process,
+        hits,
+        request.profile,
+        request.qualifications,
+      ),
       messages: lastMessages(request.messages),
       schemaName: 'ProcessChat',
       signal,

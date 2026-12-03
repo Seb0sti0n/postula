@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { DegradedCause } from '../matching/match-events.js';
 import { companyProfileSchema } from '../matching/profile.js';
+import { qualificationsSchema } from './qualifications.js';
 
 export const chatRequestSchema = z.object({
   messages: z
@@ -21,6 +22,7 @@ export const chatRequestSchema = z.object({
     .regex(/^[0-9a-f-]{36}$/)
     .optional(),
   profile: companyProfileSchema.optional(),
+  qualifications: qualificationsSchema.optional(),
 });
 
 export type ChatRequest = z.infer<typeof chatRequestSchema>;
