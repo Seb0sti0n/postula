@@ -26,6 +26,7 @@ const SYNCED_COLUMNS = [
   'portfolioId',
   'contentKey',
   'entity',
+  'entityCode',
   'department',
   'city',
   'reference',

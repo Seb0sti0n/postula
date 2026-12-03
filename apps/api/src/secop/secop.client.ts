@@ -14,6 +14,7 @@ const SELECT = [
   'id_del_proceso',
   'id_del_portafolio',
   'entidad',
+  'codigo_entidad',
   'departamento_entidad',
   'ciudad_entidad',
   'nombre_del_procedimiento',

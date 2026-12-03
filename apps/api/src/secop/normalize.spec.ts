@@ -38,6 +38,7 @@ describe('normalizeProcess', () => {
       portfolioId: 'CO1.BDOS.5652938',
       contentKey: expect.stringMatching(/^[0-9a-f]{40}$/),
       entity: 'BIBLIOTECA PUBLICA PILOTO DE MEDELLIN PARA AMERICA LATINA',
+      entityCode: null,
       department: 'Antioquia',
       city: 'Medellín',
       reference: raw.nombre_del_procedimiento,
@@ -49,6 +50,21 @@ describe('normalizeProcess', () => {
         'https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.5744045',
       unspscCode: 'V1.77101500',
     });
+  });
+
+  it('maps the entity code', () => {
+    const raw = {
+      ...rawProcess('CO1.REQ.5852978'),
+      codigo_entidad: '704258987',
+    };
+
+    expect(normalizeProcess(raw)?.entityCode).toBe('704258987');
+  });
+
+  it('a missing entity code is null', () => {
+    expect(
+      normalizeProcess(rawProcess('CO1.REQ.5852978'))?.entityCode,
+    ).toBeNull();
   });
 
   it('skips rows without id or description', () => {

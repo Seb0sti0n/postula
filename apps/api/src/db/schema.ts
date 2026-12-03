@@ -31,6 +31,8 @@ export const processes = pgTable(
     /** Hash of entity + description + deadline; equal for the same notice published under several ids. */
     contentKey: text('content_key').notNull(),
     entity: text('entity').notNull(),
+    /** SECOP `codigo_entidad`: the key to the entity's past contracts. */
+    entityCode: text('entity_code'),
     department: text('department'),
     city: text('city'),
     reference: text('reference'),

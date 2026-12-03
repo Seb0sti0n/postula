@@ -37,6 +37,7 @@ describe('snapshot', () => {
     basePriceCop: 1_500_000,
     offerDeadline: new Date('2026-12-01T15:00:00Z'),
     secopUrl: `https://example.test/${id}`,
+    entityCode: `code-${id}`,
     unspscCode: '44121600',
     isOpen: true,
     firstSeenAt: new Date('2026-11-01T10:00:00Z'),

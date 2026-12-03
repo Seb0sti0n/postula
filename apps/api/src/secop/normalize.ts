@@ -5,6 +5,7 @@ export type ProcessRow = {
   portfolioId: string | null;
   contentKey: string;
   entity: string;
+  entityCode: string | null;
   department: string | null;
   city: string | null;
   reference: string | null;
@@ -88,6 +89,7 @@ export function normalizeProcess(
     portfolioId: text(raw.id_del_portafolio),
     contentKey: contentKey(entity, description, offerDeadline),
     entity,
+    entityCode: text(raw.codigo_entidad),
     department: text(raw.departamento_entidad),
     city: text(raw.ciudad_entidad),
     reference: text(raw.nombre_del_procedimiento),

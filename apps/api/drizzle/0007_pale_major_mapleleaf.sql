@@ -1,0 +1,1 @@
+ALTER TABLE "processes" ADD COLUMN "entity_code" text;
