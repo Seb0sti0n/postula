@@ -76,3 +76,23 @@ export type ChatEvent =
   | { type: 'delta'; text: string }
   | { type: 'done'; degraded: false }
   | { type: 'done'; degraded: true; cause: DegradedCause };
+
+// Mirrors EntityHistory in apps/api/src/history/secop-contracts.client.ts.
+export type EntityHistory = {
+  since: string;
+  contracts: number;
+  pymeContracts: number;
+  medianCop: number | null;
+  topWinners: {
+    name: string;
+    isPyme: boolean;
+    contracts: number;
+    totalCop: number;
+  }[];
+};
+
+// Mirrors HistoryResponse in apps/api/src/processes/processes.controller.ts.
+export type HistoryResponse = {
+  status: 'ok' | 'unavailable' | 'no-code';
+  history: EntityHistory | null;
+};

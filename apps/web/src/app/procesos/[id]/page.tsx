@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from 'react';
 import type { CategoryOption } from '@/components/category-picker';
 import { ChatPanel } from '@/components/chat-panel';
 import { DocumentList } from '@/components/document-list';
+import { EntityHistory } from '@/components/entity-history';
 import { ProcessData } from '@/components/process-detail';
 import { UploadBox } from '@/components/upload-box';
 import type {
@@ -128,6 +129,10 @@ function ProcessView() {
       {load.kind === 'ready' && now && clientId && (
         <>
           <ProcessData process={load.detail.process} now={now} />
+          <EntityHistory
+            processId={id}
+            entity={load.detail.process.entity}
+          />
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">Documentos</h2>
             <DocumentList

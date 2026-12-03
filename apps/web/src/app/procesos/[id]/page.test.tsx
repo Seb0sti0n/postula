@@ -39,17 +39,24 @@ const detail = (...statuses: string[]) => ({
 });
 
 const fetchMock = vi.fn();
+const historyFetch = vi.fn();
 const url = /^\/api\/processes\/CO1\.REQ\.10128525\?clientId=[0-9a-f-]{36}$/;
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   localStorage.clear();
   fetchMock.mockReset();
+  historyFetch.mockReset();
+  historyFetch.mockResolvedValue(
+    Response.json({ status: 'no-code', history: null }),
+  );
   // The chat panel's profile lookup must not consume the detail responses queued on fetchMock.
   vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
     /^\/api\/(categories|departments)$/.test(input)
       ? Promise.resolve(Response.json([]))
-      : fetchMock(input, init),
+      : /\/history$/.test(input)
+        ? historyFetch(input, init)
+        : fetchMock(input, init),
   );
 });
 afterEach(() => {
@@ -75,6 +82,16 @@ describe('ProcessPage', () => {
         .getByRole('link', { name: 'Volver a los resultados' })
         .getAttribute('href'),
     ).toBe('/');
+  });
+
+  it('shows the process before the history arrives', async () => {
+    historyFetch.mockReturnValue(new Promise(() => {}));
+    fetchMock.mockResolvedValue(Response.json(detail('parsed')));
+    render(<ProcessPage />);
+    await screen.findByText('Descripción completa del proceso');
+    expect(screen.getByText('Cargando historial…')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Documentos' })).toBeTruthy();
+    expect(screen.getByText('Pliego d0')).toBeTruthy();
   });
 
   it('polls while a document is pending and stops once all are settled', async () => {
