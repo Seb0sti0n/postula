@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
     /^\/api\/(categories|departments)$/.test(input)
       ? Promise.resolve(Response.json([]))
-      : /\/history$/.test(input)
+      : input.endsWith('/history')
         ? historyFetch(input, init)
         : fetchMock(input, init),
   );

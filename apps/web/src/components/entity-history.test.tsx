@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatCop } from '@/lib/format';
 import { EntityHistory } from './entity-history';
 
 const fetchMock = vi.fn();
@@ -35,7 +36,7 @@ describe('EntityHistory', () => {
     reply('ok', history());
     setup();
     await screen.findByText(
-      /^Desde enero de 2025 firmó 111 contratos por convocatoria abierta; 92 fueron con pymes\. Valor típico: /,
+      `Desde enero de 2025 firmó 111 contratos por convocatoria abierta; 92 fueron con pymes. Valor típico: ${formatCop(27000000).replace(/\s/g, ' ')}.`,
     );
     expect(
       screen.getByRole('heading', { name: 'Historial de Alcaldía de Prueba' }),
@@ -51,7 +52,15 @@ describe('EntityHistory', () => {
   });
 
   it('says when the entity has no contracts', async () => {
-    reply('ok', history({ contracts: 0, pymeContracts: 0, medianCop: null, topWinners: [] }));
+    reply(
+      'ok',
+      history({
+        contracts: 0,
+        pymeContracts: 0,
+        medianCop: null,
+        topWinners: [],
+      }),
+    );
     setup();
     await screen.findByText(
       'Esta entidad no tiene contratos por convocatoria abierta desde 2025.',
@@ -85,10 +94,18 @@ describe('EntityHistory', () => {
   });
 
   it('uses the singular for one contract', async () => {
-    reply('ok', history({ contracts: 1, pymeContracts: 1, medianCop: null, topWinners: [] }));
+    reply(
+      'ok',
+      history({
+        contracts: 1,
+        pymeContracts: 1,
+        medianCop: null,
+        topWinners: [],
+      }),
+    );
     setup();
     await screen.findByText(
-      'Desde enero de 2025 firmó 1 contrato por convocatoria abierta; 1 fueron con pymes.',
+      'Desde enero de 2025 firmó 1 contrato por convocatoria abierta; 1 fue con una pyme.',
     );
   });
 

@@ -69,7 +69,7 @@ export function EntityHistory({
         {h && h.contracts > 0 && (
           <>
             <p>
-              {`Desde enero de ${h.since.slice(0, 4)} firmó ${count(h.contracts)} por convocatoria abierta; ${h.pymeContracts} fueron con pymes.`}
+              {`Desde enero de ${h.since.slice(0, 4)} firmó ${count(h.contracts)} por convocatoria abierta; ${h.pymeContracts === 1 ? '1 fue con una pyme' : `${h.pymeContracts} fueron con pymes`}.`}
               {h.medianCop !== null &&
                 ` Valor típico: ${formatCop(h.medianCop)}.`}
             </p>

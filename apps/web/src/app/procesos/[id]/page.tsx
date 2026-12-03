@@ -129,10 +129,7 @@ function ProcessView() {
       {load.kind === 'ready' && now && clientId && (
         <>
           <ProcessData process={load.detail.process} now={now} />
-          <EntityHistory
-            processId={id}
-            entity={load.detail.process.entity}
-          />
+          <EntityHistory processId={id} entity={load.detail.process.entity} />
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">Documentos</h2>
             <DocumentList
