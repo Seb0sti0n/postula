@@ -60,7 +60,11 @@ export class SecopContractsClient {
           'count(*) as n, sum(case(es_pyme="Si",1,true,0)) as pymes, median(valor_del_contrato) as median',
       }),
       this.getRows({
-        $where: [...where, 'proveedor_adjudicado IS NOT NULL'].join(' AND '),
+        $where: [
+          ...where,
+          'proveedor_adjudicado IS NOT NULL',
+          "proveedor_adjudicado != 'No Definido'",
+        ].join(' AND '),
         $select:
           'proveedor_adjudicado, es_pyme, count(*) as n, sum(valor_del_contrato) as total',
         $group: 'proveedor_adjudicado, es_pyme',

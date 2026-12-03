@@ -46,6 +46,10 @@ describe('SecopContractsClient', () => {
     expect(winners!.get('$where')).toContain(
       'proveedor_adjudicado IS NOT NULL',
     );
+    expect(winners!.get('$where')).toContain(
+      "AND proveedor_adjudicado != 'No Definido'",
+    );
+    expect(totals!.get('$where')).not.toContain('No Definido');
     expect(winners!.get('$select')).toBe(
       'proveedor_adjudicado, es_pyme, count(*) as n, sum(valor_del_contrato) as total',
     );

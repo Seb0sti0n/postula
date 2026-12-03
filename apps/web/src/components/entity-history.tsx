@@ -79,7 +79,7 @@ export function EntityHistory({
                 <ul className="space-y-2">
                   {h.topWinners.map((w) => (
                     <li
-                      key={w.name}
+                      key={`${w.name}|${w.isPyme}`}
                       className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700"
                     >
                       <span className="min-w-0 break-words font-medium">

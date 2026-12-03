@@ -32,6 +32,21 @@ const setup = () =>
   render(<EntityHistory processId="CO1.REQ.1" entity="Alcaldía de Prueba" />);
 
 describe('EntityHistory', () => {
+  it('renders two winners with the same name and different pyme flag', async () => {
+    reply(
+      'ok',
+      history({
+        topWinners: [
+          { name: 'DUP SAS', isPyme: true, contracts: 2, totalCop: 2000000 },
+          { name: 'DUP SAS', isPyme: false, contracts: 1, totalCop: 1000000 },
+        ],
+      }),
+    );
+    setup();
+    await screen.findByText('DUP SAS (pyme)');
+    expect(screen.getByText('DUP SAS')).toBeTruthy();
+  });
+
   it('shows the summary and the top winners', async () => {
     reply('ok', history());
     setup();

@@ -40,10 +40,9 @@ export class EntityHistoryService {
     if (failedAt && now.getTime() - failedAt.getTime() < RETRY_AFTER_FAILURE_MS)
       return summary;
     if (!this.quota.tryTake(ipKey, now)) return summary;
+    let fresh: EntityHistory;
     try {
-      const fresh = await this.client.summary(entityCode, now);
-      await this.repo.saveSummary(entityCode, fresh);
-      return fresh;
+      fresh = await this.client.summary(entityCode, now);
     } catch (error) {
       this.logger.warn(
         `Could not read the history of entity ${entityCode}: ${String(error)}`,
@@ -51,5 +50,7 @@ export class EntityHistoryService {
       await this.repo.markFailed(entityCode);
       return summary;
     }
+    await this.repo.saveSummary(entityCode, fresh);
+    return fresh;
   }
 }

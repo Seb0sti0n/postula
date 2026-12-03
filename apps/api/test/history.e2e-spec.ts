@@ -125,6 +125,20 @@ describe('GET /api/processes/:id/history (e2e)', () => {
     expect(row.failedAt).not.toBeNull();
   });
 
+  it('a spent quota keeps serving the stored summary', async () => {
+    await db
+      .insert(entityHistories)
+      .values({
+        entityCode: '704258987',
+        summary: old,
+        fetchedAt: hoursAgo(25),
+      });
+    vi.spyOn(quota, 'tryTake').mockReturnValue(false);
+    const res = await get();
+    expect(res.body).toEqual({ status: 'ok', history: old });
+    expect(summary).not.toHaveBeenCalled();
+  });
+
   it('the 51st new entity from one connection is not looked up but a cached one still is', async () => {
     for (let i = 0; i < 51; i++) await seed(`q${i}`, `E${i}`);
     for (let i = 0; i < 50; i++) await get(`q${i}`).expect(200);
