@@ -1,5 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { EMBEDDER, embedText, type Embedder } from '../embeddings/embedder.js';
+import { EmbeddingCacheMissError } from '../embeddings/file-cached-embedder.js';
 import {
   ProcessesRepository,
   type ProcessRecord,
@@ -237,10 +238,21 @@ export class MatchingService {
       lists.push(await this.repository.keywordSearch(terms, filters, limit));
     }
     if (mode !== 'keywords') {
-      const [vector] = await this.embedder.embed([
-        embedText(embeddingQuery(profile)),
-      ]);
-      lists.push(await this.repository.embeddingSearch(vector, filters, limit));
+      try {
+        const [vector] = await this.embedder.embed([
+          embedText(embeddingQuery(profile)),
+        ]);
+        lists.push(
+          await this.repository.embeddingSearch(vector, filters, limit),
+        );
+      } catch (error) {
+        // A down embedder should cost recall, not the whole search; evals must still fail loudly.
+        if (mode === 'embeddings' || error instanceof EmbeddingCacheMissError)
+          throw error;
+        this.logger.warn(
+          `Searching by keywords only: ${(error as Error).message}`,
+        );
+      }
     }
     const hits = fuse(lists, limit);
     return this.repository.findByIds([...new Set(hits.map((h) => h.id))]);

@@ -7,6 +7,7 @@ import { LlmBudgetExhaustedError } from '../llm/budgeted-llm.js';
 import { LlmCacheMissError } from '../llm/file-cached-llm.js';
 import type { Llm } from '../llm/llm.js';
 import type { Embedder } from '../embeddings/embedder.js';
+import { EmbeddingCacheMissError } from '../embeddings/file-cached-embedder.js';
 import { ProcessesRepository } from '../processes/processes.repository.js';
 import type { CompanyProfile } from './profile.js';
 import { MatchCache } from './match-cache.js';
@@ -83,6 +84,29 @@ describe('MatchingService', () => {
     });
     expect(ids(em)).toEqual(['em']);
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('hybrid falls back to keywords when the embedder fails', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    embed.mockRejectedValue(new Error('Ollama embed failed with 404'));
+    await seed('kw', 'zorgblat especial');
+    await seed('em', 'otra cosa distinta', { embedding: unit(0) });
+    const out = await service.retrieve(profile, { now: NOW });
+    expect(ids(out)).toEqual(['kw']);
+  });
+
+  it('rethrows an embedder failure when there is nothing to fall back to', async () => {
+    embed.mockRejectedValue(new Error('down'));
+    await expect(
+      service.retrieve(profile, { now: NOW, mode: 'embeddings' }),
+    ).rejects.toThrow('down');
+  });
+
+  it('rethrows an embedding cache miss instead of falling back', async () => {
+    embed.mockRejectedValue(new EmbeddingCacheMissError('miss'));
+    await expect(service.retrieve(profile, { now: NOW })).rejects.toThrow(
+      EmbeddingCacheMissError,
+    );
   });
 
   it("applies the profile's departments and budget", async () => {
