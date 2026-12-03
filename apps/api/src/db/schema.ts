@@ -14,6 +14,8 @@ import {
   vector,
 } from 'drizzle-orm/pg-core';
 
+import type { EntityHistory } from '../history/secop-contracts.client.js';
+
 export const EMBEDDING_DIMENSIONS = 1024;
 
 const tsvector = customType<{ data: string }>({
@@ -132,6 +134,14 @@ export type DocumentStatus =
 export const documentListings = pgTable('document_listings', {
   portfolioId: text('portfolio_id').primaryKey(),
   listedAt: timestamp('listed_at', { withTimezone: true }),
+  failedAt: timestamp('failed_at', { withTimezone: true }),
+});
+
+/** An entity's cached contract summary; `failedAt` backs off retries and the last good `summary` is kept. */
+export const entityHistories = pgTable('entity_histories', {
+  entityCode: text('entity_code').primaryKey(),
+  summary: jsonb('summary').$type<EntityHistory>(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }),
   failedAt: timestamp('failed_at', { withTimezone: true }),
 });
 

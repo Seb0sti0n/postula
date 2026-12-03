@@ -5,8 +5,10 @@ export const MATCH_QUOTA = Symbol('MATCH_QUOTA');
 export const CHAT_QUOTA = Symbol('CHAT_QUOTA');
 export const UPLOAD_QUOTA = Symbol('UPLOAD_QUOTA');
 export const LISTING_QUOTA = Symbol('LISTING_QUOTA');
+export const HISTORY_QUOTA = Symbol('HISTORY_QUOTA');
 export const MAX_UPLOADS_PER_DAY = 10;
 export const MAX_LISTINGS_PER_DAY = 50;
+export const MAX_HISTORY_LOOKUPS_PER_DAY = 50;
 
 /** IPv4 as is, IPv6 by its /64 (the first four groups), a missing address as one shared key. */
 export function quotaKey(ip: string | undefined): string {

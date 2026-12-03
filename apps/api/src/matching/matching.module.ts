@@ -11,13 +11,15 @@ import {
   UPLOAD_QUOTA,
   LISTING_QUOTA,
   MAX_LISTINGS_PER_DAY,
+  HISTORY_QUOTA,
+  MAX_HISTORY_LOOKUPS_PER_DAY,
 } from './llm-quota.js';
 import { MatchingController } from './matching.controller.js';
 import { MatchCache } from './match-cache.js';
 import { MatchingService } from './matching.service.js';
 
 // Tokens live in llm-quota.ts so the service can import them without a cycle.
-export { CHAT_QUOTA, LISTING_QUOTA, MATCH_QUOTA, UPLOAD_QUOTA };
+export { CHAT_QUOTA, HISTORY_QUOTA, LISTING_QUOTA, MATCH_QUOTA, UPLOAD_QUOTA };
 
 @Module({
   imports: [EmbeddingsModule, LlmModule],
@@ -41,6 +43,10 @@ export { CHAT_QUOTA, LISTING_QUOTA, MATCH_QUOTA, UPLOAD_QUOTA };
       provide: LISTING_QUOTA,
       useFactory: () => new LlmQuota(MAX_LISTINGS_PER_DAY),
     },
+    {
+      provide: HISTORY_QUOTA,
+      useFactory: () => new LlmQuota(MAX_HISTORY_LOOKUPS_PER_DAY),
+    },
     MatchingService,
   ],
   exports: [
@@ -49,6 +55,7 @@ export { CHAT_QUOTA, LISTING_QUOTA, MATCH_QUOTA, UPLOAD_QUOTA };
     CHAT_QUOTA,
     UPLOAD_QUOTA,
     LISTING_QUOTA,
+    HISTORY_QUOTA,
   ],
 })
 export class MatchingModule {}

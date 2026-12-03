@@ -43,10 +43,11 @@ import {
   quotaKey,
 } from '../matching/llm-quota.js';
 import { toView, type ProcessView } from '../matching/match-events.js';
+import { EntityHistoryService } from '../history/history.service.js';
+import type { EntityHistory } from '../history/secop-contracts.client.js';
+import { REFRESH_AFTER_MS, RETRY_AFTER_FAILURE_MS } from '../refresh-policy.js';
 import { ProcessesRepository } from './processes.repository.js';
 
-const REFRESH_AFTER_MS = 24 * 60 * 60 * 1000;
-const RETRY_AFTER_FAILURE_MS = 60 * 60 * 1000;
 const CLIENT_ID = /^[0-9a-f-]{36}$/;
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
@@ -95,6 +96,11 @@ export type ProcessDetail = {
   chat: 'available' | 'no-llm';
 };
 
+export type HistoryResponse = {
+  status: 'ok' | 'unavailable' | 'no-code';
+  history: EntityHistory | null;
+};
+
 @Controller('processes')
 export class ProcessesController {
   private readonly logger = new Logger(ProcessesController.name);
@@ -108,6 +114,7 @@ export class ProcessesController {
     @Inject(LLM) private readonly llm: Llm | null,
     @Inject(UPLOAD_QUOTA) private readonly uploadQuota: LlmQuota,
     @Inject(LISTING_QUOTA) private readonly listingQuota: LlmQuota,
+    private readonly entityHistory: EntityHistoryService,
   ) {}
 
   private readonly listing = new Map<string, Promise<boolean>>();
@@ -158,6 +165,22 @@ export class ProcessesController {
       documentsListed,
       chat: this.llm ? 'available' : 'no-llm',
     };
+  }
+
+  @Get(':id/history')
+  async history(
+    @Param('id') id: string,
+    @Req() req: Request,
+  ): Promise<HistoryResponse> {
+    const record = await this.processes.findById(id);
+    if (!record)
+      throw new NotFoundException({ message: 'Proceso no encontrado' });
+    if (!record.entityCode) return { status: 'no-code', history: null };
+    const history = await this.entityHistory.lookup(
+      record.entityCode,
+      quotaKey(req.ip),
+    );
+    return { status: history ? 'ok' : 'unavailable', history };
   }
 
   @Post(':id/documents')
