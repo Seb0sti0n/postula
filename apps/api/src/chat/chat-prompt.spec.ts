@@ -81,7 +81,9 @@ describe('buildChatSystem qualifications', () => {
   it('asks to name missing company data', () => {
     const system = buildChatSystem(process, []);
     expect(system).toContain('which company data is missing');
-    expect(system).toContain('takes precedence over the next one');
+    expect(system).toContain(
+      'takes precedence over the company-data rule below',
+    );
     expect(system).toContain('Mejora tus resultados');
   });
 });
