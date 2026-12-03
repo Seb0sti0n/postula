@@ -12,6 +12,7 @@ import {
   type ChatTurn,
 } from '@/lib/chat-state';
 import { readNdjson } from '@/lib/match-stream';
+import { hasQualifications, type Qualifications } from '@/lib/qualifications';
 
 const DISABLED_TEXT: Record<DegradedCause, string> = {
   'no-llm':
@@ -65,6 +66,7 @@ type Props = {
   processId: string;
   clientId: string;
   profile: Partial<CompanyProfile> | null;
+  qualifications: Qualifications;
   chat: 'available' | 'no-llm';
   hasParsed: boolean;
 };
@@ -73,6 +75,7 @@ export function ChatPanel({
   processId,
   clientId,
   profile,
+  qualifications,
   chat,
   hasParsed,
 }: Props) {
@@ -118,6 +121,7 @@ export function ChatPanel({
             clientId,
             // The API rejects a profile without categories; the chat works without one.
             ...(profile?.categoryIds?.length ? { profile } : {}),
+            ...(hasQualifications(qualifications) ? { qualifications } : {}),
           }),
           signal: ctrl.signal,
         },
@@ -199,6 +203,14 @@ export function ChatPanel({
         <p className="text-gray-600 dark:text-gray-400">
           Todavía no hay documentos leídos; respondo solo con los datos del
           proceso.
+        </p>
+      )}
+      {chat === 'available' && !hasQualifications(qualifications) && (
+        <p className="text-gray-600 dark:text-gray-400">
+          <a href="/#mejora" className="underline">
+            Sin tu RUP, experiencia e indicadores no puedo decirte si cumples
+            los requisitos.
+          </a>
         </p>
       )}
       <label className="block space-y-1">

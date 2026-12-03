@@ -16,6 +16,11 @@ import type {
 } from '@/lib/api-types';
 import { getClientId } from '@/lib/client-id';
 import { loadProfile } from '@/lib/profile-storage';
+import {
+  EMPTY_QUALIFICATIONS,
+  loadQualifications,
+  type Qualifications,
+} from '@/lib/qualifications';
 
 const POLL_MS = 3000;
 const POLL_MAX_MS = 3 * 60 * 1000;
@@ -36,6 +41,8 @@ function ProcessView() {
   const [showUpload, setShowUpload] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [profile, setProfile] = useState<Partial<CompanyProfile> | null>(null);
+  const [qualifications, setQualifications] =
+    useState<Qualifications>(EMPTY_QUALIFICATIONS);
 
   useEffect(() => {
     // The chat only uses the profile for relevance: without it (or offline) it still works.
@@ -59,6 +66,7 @@ function ProcessView() {
   useEffect(() => {
     const cid = getClientId();
     setClientId(cid);
+    setQualifications(loadQualifications());
     setNow(new Date());
     const ctrl = new AbortController();
     const started = Date.now();
@@ -156,6 +164,7 @@ function ProcessView() {
             processId={id}
             clientId={clientId}
             profile={profile}
+            qualifications={qualifications}
             chat={load.detail.chat}
             hasParsed={docs.some((d) => d.status === 'parsed')}
           />

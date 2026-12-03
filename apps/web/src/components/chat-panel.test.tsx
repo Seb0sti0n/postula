@@ -3,6 +3,10 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ChatEvent, CompanyProfile, DegradedCause } from '@/lib/api-types';
+import {
+  EMPTY_QUALIFICATIONS,
+  type Qualifications,
+} from '@/lib/qualifications';
 import { ChatPanel } from './chat-panel';
 
 const fetchMock = vi.fn();
@@ -35,6 +39,7 @@ const setup = (
     chat?: 'available' | 'no-llm';
     id?: string;
     profile?: Partial<CompanyProfile> | null;
+    qualifications?: Qualifications;
   } = {},
 ) =>
   render(
@@ -42,6 +47,7 @@ const setup = (
       processId={props.id ?? 'CO1.REQ.1'}
       clientId="00000000-0000-0000-0000-000000000000"
       profile={props.profile ?? null}
+      qualifications={props.qualifications ?? EMPTY_QUALIFICATIONS}
       chat={props.chat ?? 'available'}
       hasParsed
     />,
@@ -212,5 +218,41 @@ describe('ChatPanel', () => {
       JSON.parse(localStorage.getItem('postula.chat.v1.CO1.REQ.1')!),
     ).toEqual(turns);
     setItem.mockRestore();
+  });
+
+  describe('qualifications', () => {
+    const filled = { ...EMPTY_QUALIFICATIONS, yearsExperience: 5 };
+    const NUDGE =
+      'Sin tu RUP, experiencia e indicadores no puedo decirte si cumples los requisitos.';
+    const sentBody = async (qualifications?: Qualifications) => {
+      fetchMock.mockResolvedValue(ndjson(answer));
+      setup({ qualifications });
+      await userEvent.type(screen.getByLabelText(PLACEHOLDER), 'hola{Enter}');
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      return JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    };
+
+    it('sends filled qualifications with each question', async () => {
+      expect((await sentBody(filled)).qualifications).toEqual(filled);
+    });
+
+    it('leaves out empty qualifications', async () => {
+      expect(await sentBody()).not.toHaveProperty('qualifications');
+    });
+
+    it('nudges while qualifications are empty', () => {
+      setup();
+      expect(
+        screen.getByRole('link', { name: NUDGE }).getAttribute('href'),
+      ).toBe('/#mejora');
+    });
+
+    it('does not nudge when filled or when the chat is unavailable', () => {
+      setup({ qualifications: filled });
+      expect(screen.queryByText(NUDGE)).toBeNull();
+      cleanup();
+      setup({ chat: 'no-llm' });
+      expect(screen.queryByText(NUDGE)).toBeNull();
+    });
   });
 });
