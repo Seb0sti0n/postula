@@ -189,10 +189,23 @@ describe('ProfileForm', () => {
     });
   });
 
+  it('opens the optional section when a field inside it is invalid', async () => {
+    const { user, onSubmit } = setup({ categoryIds: ['aseo'] });
+    const details = document.getElementById('mejora') as HTMLDetailsElement;
+    await user.type(screen.getByLabelText(/Años de experiencia/), '500');
+    details.open = false;
+    await user.click(submit());
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(details.open).toBe(true);
+  });
+
   it('lists the typed codes it will not use', async () => {
     const { user } = setup();
     await user.click(screen.getByText('Mejora tus resultados (opcional)'));
-    await user.type(screen.getByLabelText(/Códigos UNSPSC/), '432115, abc, 1234');
+    await user.type(
+      screen.getByLabelText(/Códigos UNSPSC/),
+      '432115, abc, 1234',
+    );
     expect(screen.getByText('No se tendrán en cuenta: abc, 1234')).toBeTruthy();
   });
 });

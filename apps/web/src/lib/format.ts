@@ -35,3 +35,35 @@ export function formatRelative(iso: string, now: Date): string {
   if (days === 1) return 'mañana';
   return `en ${days} días`;
 }
+
+/** SECOP cuts the reference at 200 characters; past that the description is the readable title. */
+const SECOP_REFERENCE_LIMIT = 200;
+const SMALL_WORDS = new Set(
+  'a al con de del e el en es ha han hay la las le les lo los mas más ni no o para por que se ser son sin su sus u un una uso y ya año mes red ley vía via sur gas luz dos'.split(
+    ' ',
+  ),
+);
+// shortcut: a fixed list of common public-sector acronyms of 4+ letters; grow it when a title reads wrong.
+const ACRONYMS = new Set(
+  'ACPM ICBF SENA DIAN UAESP INVIAS SECOP IDRD INPEC DANE IDEAM'.split(' '),
+);
+
+/** A readable title: the whole reference or the description, with SECOP's all-caps calmed to sentence case. */
+export function processTitle(p: {
+  reference: string | null;
+  description: string;
+}): string {
+  const text =
+    p.reference && p.reference.length < SECOP_REFERENCE_LIMIT
+      ? p.reference
+      : p.description;
+  const letters = text.replace(/[^\p{L}]/gu, '');
+  if (!letters || letters !== letters.toUpperCase()) return text;
+  return text
+    .replace(/\p{L}+/gu, (w) =>
+      ACRONYMS.has(w) || (w.length <= 3 && !SMALL_WORDS.has(w.toLowerCase()))
+        ? w
+        : w.toLowerCase(),
+    )
+    .replace(/\p{L}/u, (c) => c.toUpperCase());
+}

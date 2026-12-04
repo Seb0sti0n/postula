@@ -90,6 +90,24 @@ describe('MatchList', () => {
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
+  it('the title is the one link to the process page', () => {
+    render(
+      <MatchList
+        state={state({
+          status: 'done',
+          shown: [{ process: view(), reason: null }],
+        })}
+        onRetry={vi.fn()}
+      />,
+    );
+    const links = screen
+      .getAllByRole('link')
+      .filter((a) => a.getAttribute('href')?.startsWith('/procesos/'));
+    expect(links).toHaveLength(1);
+    expect(links[0]!.textContent).toBe('LP-001-2026');
+    expect(links[0]!.closest('h2')).toBeTruthy();
+  });
+
   it('shows no link when secopUrl is null', () => {
     render(
       <MatchList

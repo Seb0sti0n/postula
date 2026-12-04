@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { formatCop, formatDeadline, formatRelative } from './format';
+import {
+  formatCop,
+  formatDeadline,
+  formatRelative,
+  processTitle,
+} from './format';
 
 const norm = (s: string) => s.replace(/[\s  ]/g, ' ');
 
@@ -39,5 +44,44 @@ describe('format', () => {
   it('says cerrado for a deadline on an earlier day', () => {
     const now = new Date('2026-11-16T15:00:00Z');
     expect(formatRelative('2026-11-15T22:00:00Z', now)).toBe('cerrado');
+  });
+});
+
+describe('processTitle', () => {
+  const p = (
+    reference: string | null,
+    description = 'Descripción completa',
+  ) => ({
+    reference,
+    description,
+  });
+
+  it('uses the reference when SECOP sent it whole', () => {
+    expect(processTitle(p('Aseo y Cafetería'))).toBe('Aseo y Cafetería');
+  });
+
+  it('uses the description when the reference is missing or cut at 200 characters', () => {
+    expect(processTitle(p(null))).toBe('Descripción completa');
+    expect(processTitle(p('X'.repeat(200)))).toBe('Descripción completa');
+  });
+
+  it('turns an all-caps title into sentence case, keeping short acronyms', () => {
+    expect(
+      processTitle(p('PRESTACIÓN DEL SERVICIO DE ASEO PARA EL ICBF Y LA ESE')),
+    ).toBe('Prestación del servicio de aseo para el ICBF y la ESE');
+  });
+
+  it('lowercases common short Spanish words', () => {
+    expect(
+      processTitle(
+        p('INSTALACIONES DONDE SE PRESTAN SERVICIOS DE SALUD Y NO HAY RED'),
+      ),
+    ).toBe('Instalaciones donde se prestan servicios de salud y no hay red');
+  });
+
+  it('leaves mixed-case titles alone', () => {
+    expect(processTitle(p('Suministro de ACPM para la UAESP'))).toBe(
+      'Suministro de ACPM para la UAESP',
+    );
   });
 });

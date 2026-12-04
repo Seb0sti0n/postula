@@ -8,7 +8,8 @@ import {
   type Qualifications,
 } from '@/lib/qualifications';
 
-const INPUT = 'w-full rounded-lg border border-gray-400 px-3 py-2';
+const INPUT =
+  'min-h-12 w-full rounded-lg border border-gray-400 px-3 py-2 user-invalid:border-red-700 dark:user-invalid:border-red-400';
 
 const NUMBERS = [
   ['yearsExperience', 'Años de experiencia (0 a 100)'],
@@ -42,7 +43,10 @@ export function QualificationsFields({
             ['Sin responder', null],
           ] as const
         ).map(([label, v]) => (
-          <label key={label} className="mr-4 inline-flex items-center gap-2">
+          <label
+            key={label}
+            className="mr-4 inline-flex min-h-12 items-center gap-2"
+          >
             <input
               type="radio"
               name="rup"
@@ -70,7 +74,10 @@ export function QualificationsFields({
           className={INPUT}
         />
         {ignored.length > 0 && (
-          <p aria-live="polite" className="text-sm text-gray-600">
+          <p
+            aria-live="polite"
+            className="text-sm text-gray-600 dark:text-gray-400"
+          >
             No se tendrán en cuenta: {ignored.join(', ')}
           </p>
         )}

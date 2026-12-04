@@ -1,5 +1,10 @@
 import type { ProcessDetail } from '@/lib/api-types';
-import { formatCop, formatDeadline, formatRelative } from '@/lib/format';
+import {
+  formatCop,
+  formatDeadline,
+  formatRelative,
+  processTitle,
+} from '@/lib/format';
 
 export function ProcessData({
   process: p,
@@ -12,7 +17,7 @@ export function ProcessData({
   return (
     <section className="min-w-0 space-y-2">
       <h1 className="break-words text-2xl font-bold leading-snug">
-        {p.reference ?? p.description.slice(0, 80)}
+        {processTitle(p)}
       </h1>
       <p className="break-words font-medium">{p.entity}</p>
       {place && (

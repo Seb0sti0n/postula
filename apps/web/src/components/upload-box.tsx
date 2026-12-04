@@ -66,7 +66,7 @@ export function UploadBox({
             e.target.value = '';
             if (file) void upload(file);
           }}
-          className="block w-full max-w-full text-sm"
+          className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:cursor-pointer file:rounded-lg file:border-0 file:bg-blue-700 file:px-4 file:font-semibold file:text-white disabled:file:opacity-50"
         />
       </label>
       {busy && <p aria-live="polite">Subiendo…</p>}

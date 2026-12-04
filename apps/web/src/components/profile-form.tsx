@@ -78,7 +78,10 @@ export function ProfileForm({
           aria-describedby="description-count"
           className="w-full rounded-lg border border-gray-400 px-3 py-2"
         />
-        <p id="description-count" className="text-right text-sm text-gray-600">
+        <p
+          id="description-count"
+          className="text-right text-sm text-gray-600 dark:text-gray-400"
+        >
           {description.length}/{MAX_DESCRIPTION}
         </p>
       </div>
@@ -87,7 +90,7 @@ export function ProfileForm({
         <legend className="text-lg font-semibold">
           ¿Dónde puedes trabajar?
         </legend>
-        <label className="flex items-center gap-2">
+        <label className="flex min-h-12 items-center gap-2">
           <input
             type="checkbox"
             checked={selectedDeps.length === 0}
@@ -97,7 +100,7 @@ export function ProfileForm({
         </label>
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
           {departments.map((d) => (
-            <label key={d} className="flex items-center gap-2">
+            <label key={d} className="flex min-h-12 items-center gap-2">
               <input
                 type="checkbox"
                 checked={selectedDeps.includes(d)}
@@ -123,7 +126,7 @@ export function ProfileForm({
           id="budget"
           value={budget}
           onChange={(e) => setBudget(Number(e.target.value))}
-          className="w-full rounded-lg border border-gray-400 px-3 py-2"
+          className="min-h-12 w-full rounded-lg border border-gray-400 px-3 py-2"
         >
           {BUDGET_RANGES.map((r, i) => (
             <option key={r.label} value={i}>
@@ -136,12 +139,14 @@ export function ProfileForm({
       <details
         id="mejora"
         open={location.hash === '#mejora'}
+        // A closed section would hide the browser's error message and the submit would just do nothing.
+        onInvalidCapture={(e) => (e.currentTarget.open = true)}
         className="rounded-lg border border-gray-400 px-3 py-2"
       >
         <summary className="cursor-pointer text-lg font-semibold">
           Mejora tus resultados (opcional)
         </summary>
-        <p className="pt-2 text-sm text-gray-600">
+        <p className="pt-2 text-sm text-gray-600 dark:text-gray-400">
           Estos datos se guardan solo en este navegador y se envían con tus
           preguntas al chat.
         </p>

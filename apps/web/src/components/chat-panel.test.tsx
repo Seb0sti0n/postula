@@ -117,9 +117,9 @@ describe('ChatPanel', () => {
       await userEvent.type(screen.getByLabelText(PLACEHOLDER), 'hola{Enter}');
     }
     expect((await screen.findByText(copy)).textContent).toMatch(copy);
-    expect(
-      (screen.getByLabelText(PLACEHOLDER) as HTMLTextAreaElement).disabled,
-    ).toBe(true);
+    // One clear state: no question box that looks usable.
+    expect(screen.queryByLabelText(PLACEHOLDER)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Preguntar' })).toBeNull();
   });
 
   it('offers a retry after an error', async () => {

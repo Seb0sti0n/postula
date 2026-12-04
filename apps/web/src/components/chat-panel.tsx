@@ -199,48 +199,51 @@ export function ChatPanel({
         )}
         {state.disabled && <p>{DISABLED_TEXT[state.disabled]}</p>}
       </div>
-      {!hasParsed && (
-        <p className="text-gray-600 dark:text-gray-400">
-          Todavía no hay documentos leídos; respondo solo con los datos del
-          proceso.
-        </p>
+      {/* Disabled for good this session: show only why, not a box that looks usable. */}
+      {!state.disabled && (
+        <>
+          {!hasParsed && (
+            <p className="text-gray-600 dark:text-gray-400">
+              Todavía no hay documentos leídos; respondo solo con los datos del
+              proceso.
+            </p>
+          )}
+          {chat === 'available' && !hasQualifications(qualifications) && (
+            <p className="text-gray-600 dark:text-gray-400">
+              <a href="/#mejora" className="underline">
+                Sin tu RUP, experiencia e indicadores no puedo decirte si
+                cumples los requisitos.
+              </a>
+            </p>
+          )}
+          <label className="block space-y-1">
+            <span className="mb-1 block text-sm font-semibold">
+              Pregunta sobre este proceso, p. ej. ¿qué experiencia piden?
+            </span>
+            <textarea
+              value={draft}
+              maxLength={2000}
+              rows={3}
+              placeholder="Pregunta sobre este proceso, p. ej. ¿qué experiencia piden?"
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              className="w-full rounded-lg border border-gray-400 bg-transparent px-3 py-2"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={submit}
+            className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white"
+          >
+            Preguntar
+          </button>
+        </>
       )}
-      {chat === 'available' && !hasQualifications(qualifications) && (
-        <p className="text-gray-600 dark:text-gray-400">
-          <a href="/#mejora" className="underline">
-            Sin tu RUP, experiencia e indicadores no puedo decirte si cumples
-            los requisitos.
-          </a>
-        </p>
-      )}
-      <label className="block space-y-1">
-        <span className="mb-1 block text-sm font-semibold">
-          Pregunta sobre este proceso, p. ej. ¿qué experiencia piden?
-        </span>
-        <textarea
-          value={draft}
-          disabled={state.disabled !== null}
-          maxLength={2000}
-          rows={3}
-          placeholder="Pregunta sobre este proceso, p. ej. ¿qué experiencia piden?"
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          className="w-full rounded-lg border border-gray-400 bg-transparent px-3 py-2"
-        />
-      </label>
-      <button
-        type="button"
-        onClick={submit}
-        disabled={state.disabled !== null}
-        className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-50"
-      >
-        Preguntar
-      </button>
     </section>
   );
 }

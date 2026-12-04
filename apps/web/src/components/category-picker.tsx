@@ -55,7 +55,7 @@ export function CategoryPicker({
       <p
         id="category-hint"
         aria-live="polite"
-        className="text-sm text-gray-600"
+        className="text-sm text-gray-600 dark:text-gray-400"
       >
         {full ? 'Máximo 3 actividades' : 'Elige hasta 3 actividades.'}
       </p>
@@ -85,17 +85,20 @@ export function CategoryPicker({
               type="button"
               disabled={full}
               onClick={() => onChange([...value, c.id])}
-              className="block w-full px-3 py-2 text-left hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+              className="block min-h-12 w-full px-3 py-2 text-left hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-blue-950"
             >
               <span className="block font-medium">{c.name}</span>
-              <span className="block text-sm text-gray-600">
+              <span className="block text-sm text-gray-600 dark:text-gray-400">
                 {c.description}
               </span>
             </button>
           </li>
         ))}
       </ul>
-      <p aria-live="polite" className="text-sm text-gray-600">
+      <p
+        aria-live="polite"
+        className="text-sm text-gray-600 dark:text-gray-400"
+      >
         {matches.length === 0 && 'No encontramos esa actividad.'}
       </p>
     </div>
