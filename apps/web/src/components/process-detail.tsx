@@ -16,7 +16,7 @@ export function ProcessData({
   const place = [p.city, p.department].filter(Boolean).join(', ');
   return (
     <section className="min-w-0 space-y-2">
-      <h1 className="break-words text-2xl font-bold leading-snug">
+      <h1 className="line-clamp-3 break-words text-2xl font-bold leading-snug">
         {processTitle(p)}
       </h1>
       <p className="break-words font-medium">{p.entity}</p>

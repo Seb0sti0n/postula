@@ -56,7 +56,7 @@ export function processTitle(p: {
   const text =
     p.reference && p.reference.length < SECOP_REFERENCE_LIMIT
       ? p.reference
-      : p.description;
+      : p.description || (p.reference ?? '');
   const letters = text.replace(/[^\p{L}]/gu, '');
   if (!letters || letters !== letters.toUpperCase()) return text;
   return text

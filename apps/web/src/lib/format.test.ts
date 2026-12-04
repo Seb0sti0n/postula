@@ -71,6 +71,10 @@ describe('processTitle', () => {
     ).toBe('Prestación del servicio de aseo para el ICBF y la ESE');
   });
 
+  it('never returns an empty title when a cut reference is all there is', () => {
+    expect(processTitle(p('x'.repeat(200), ''))).toBe('x'.repeat(200));
+  });
+
   it('lowercases common short Spanish words', () => {
     expect(
       processTitle(

@@ -140,7 +140,9 @@ export function ProfileForm({
         id="mejora"
         open={location.hash === '#mejora'}
         // A closed section would hide the browser's error message and the submit would just do nothing.
-        onInvalidCapture={(e) => (e.currentTarget.open = true)}
+        onInvalidCapture={(e) => {
+          e.currentTarget.open = true;
+        }}
         className="rounded-lg border border-gray-400 px-3 py-2"
       >
         <summary className="cursor-pointer text-lg font-semibold">

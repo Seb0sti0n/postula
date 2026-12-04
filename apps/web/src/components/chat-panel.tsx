@@ -184,6 +184,7 @@ export function ChatPanel({
               {renderCitations(answer.content, answer.sources)}
             </p>
           )}
+          {state.disabled && <p>{DISABLED_TEXT[state.disabled]}</p>}
         </div>
         {state.status === 'error' && (
           <div className="space-y-2">
@@ -197,7 +198,6 @@ export function ChatPanel({
             </button>
           </div>
         )}
-        {state.disabled && <p>{DISABLED_TEXT[state.disabled]}</p>}
       </div>
       {/* Disabled for good this session: show only why, not a box that looks usable. */}
       {!state.disabled && (
