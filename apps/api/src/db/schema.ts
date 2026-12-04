@@ -128,7 +128,9 @@ export type DocumentStatus =
   | 'too-large'
   | 'unsupported'
   /** A listed PDF the per-process cap left unread. */
-  | 'skipped';
+  | 'skipped'
+  /** SECOP refused the download (its firewall answers 403); tried again on a later visit. */
+  | 'blocked';
 
 /** When a process's SECOP document list was last fetched, even if it was empty or the call failed. */
 export const documentListings = pgTable('document_listings', {

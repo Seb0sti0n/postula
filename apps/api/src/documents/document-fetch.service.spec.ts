@@ -74,6 +74,41 @@ describe('DocumentFetchService', () => {
     expect(row.error).toBeTruthy();
   });
 
+  it('a 403 marks the documents blocked and stops asking SECOP', async () => {
+    await repo.upsertListed('P1', [ref('d1'), ref('d2'), ref('d3')]);
+    const fetchFn = vi.fn(
+      async () => new Response('Azure WAF', { status: 403 }),
+    );
+    const service = new DocumentFetchService(repo, fetchFn as never);
+    service.schedule('P1');
+    await service.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    for (const id of ['d1', 'd2', 'd3'])
+      expect((await statusOf(id)).status).toBe('blocked');
+  });
+
+  it('blocked documents are tried again after an hour', async () => {
+    await repo.upsertListed('P1', [ref('d1')]);
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('Azure WAF', { status: 403 }))
+      .mockResolvedValue(pdfResponse(fixture('two-pages.pdf')));
+    const service = new DocumentFetchService(repo, fetchFn as never, 10);
+    service.schedule('P1');
+    await service.idle();
+    service.schedule('P1');
+    await service.idle();
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+
+    const later = Date.now() + 61 * 60 * 1000;
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+    service.schedule('P1');
+    await service.idle();
+    vi.restoreAllMocks();
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect((await statusOf('d1')).status).toBe('parsed');
+  });
+
   it('a scanned PDF is no-text', async () => {
     await repo.upsertListed('P1', [ref('d1')]);
     const fetchFn = vi.fn(async () => pdfResponse(fixture('no-text.pdf')));

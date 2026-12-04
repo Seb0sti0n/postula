@@ -1,4 +1,5 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { RETRY_AFTER_FAILURE_MS } from '../refresh-policy.js';
 import { USER_AGENT } from '../secop/secop.client.js';
 import { MIN_TEXT_CHARS, chunkPages } from './chunks.js';
 import {
@@ -19,7 +20,7 @@ export function pickDocuments(rows: DocumentRow[]): DocumentRow[] {
   const candidates = rankDocuments(
     rows.filter(
       (r) =>
-        r.status === 'listed' &&
+        (r.status === 'listed' || r.status === 'blocked') &&
         r.extension === 'pdf' &&
         (r.sizeBytes ?? 0) <= MAX_PDF_BYTES,
     ),
@@ -31,7 +32,8 @@ export function pickDocuments(rows: DocumentRow[]): DocumentRow[] {
       r.extension === 'pdf' &&
       r.status !== 'listed' &&
       r.status !== 'unsupported' &&
-      r.status !== 'skipped',
+      r.status !== 'skipped' &&
+      r.status !== 'blocked',
   );
   let total = handled.reduce((n, r) => n + (r.sizeBytes ?? 0), 0);
   const picked: DocumentRow[] = [];
@@ -45,6 +47,7 @@ export function pickDocuments(rows: DocumentRow[]): DocumentRow[] {
 }
 
 class TooLargeError extends Error {}
+class BlockedError extends Error {}
 
 @Injectable()
 export class DocumentFetchService implements OnModuleInit {
@@ -52,6 +55,8 @@ export class DocumentFetchService implements OnModuleInit {
   private readonly queued = new Set<string>();
   private readonly scheduling = new Set<Promise<unknown>>();
   private tail: Promise<void> = Promise.resolve();
+  // SECOP's firewall blocks clients that don't run JavaScript; we identify honestly and wait instead of retrying.
+  private blockedUntil = 0;
   // Uploads never contact SECOP, so they must not wait behind its downloads.
   private uploadTail: Promise<void> = Promise.resolve();
 
@@ -137,9 +142,14 @@ export class DocumentFetchService implements OnModuleInit {
   /** Never throws: the queue must keep going. */
   private async download(row: DocumentRow): Promise<void> {
     try {
+      if (Date.now() < this.blockedUntil) throw new BlockedError();
       const bytes = await this.fetchBytes(row.url ?? '');
       await this.ingest(row.id, bytes);
     } catch (err) {
+      if (err instanceof BlockedError) {
+        await this.repo.setStatus(row.id, 'blocked').catch(() => {});
+        return;
+      }
       const tooLarge = err instanceof TooLargeError;
       this.log.warn(`document ${row.id}: ${String(err)}`);
       await this.repo
@@ -159,6 +169,13 @@ export class DocumentFetchService implements OnModuleInit {
       headers: { 'User-Agent': USER_AGENT },
       signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
     });
+    if (res.status === 403) {
+      this.log.warn(
+        'SECOP refused a download (403): pausing downloads for an hour',
+      );
+      this.blockedUntil = Date.now() + RETRY_AFTER_FAILURE_MS;
+      throw new BlockedError();
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const parts: Uint8Array[] = [];
     let size = 0;

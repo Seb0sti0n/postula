@@ -6,6 +6,9 @@ import { DocumentList } from './document-list';
 
 afterEach(cleanup);
 
+const BLOCKED_NOTE =
+  'SECOP está bloqueando las descargas automáticas. Abre el documento con su enlace y súbelo aquí para que el chat lo lea.';
+
 const doc = (
   status: DocumentStatus,
   over: Partial<DocumentView> = {},
@@ -32,6 +35,7 @@ describe('DocumentList', () => {
       ['too-large', 'Muy grande para leerlo aquí'],
       ['unsupported', 'Solo enlace'],
       ['skipped', 'No leído (límite por proceso)'],
+      ['blocked', 'SECOP no deja descargarlo aquí'],
     ];
     render(<DocumentList documents={cases.map(([s]) => doc(s))} />);
     for (const [s, text] of cases) {
@@ -55,6 +59,16 @@ describe('DocumentList', () => {
         'Todavía no pudimos consultar los documentos en SECOP. Puedes verlos con el enlace “Ver en SECOP”.',
       ),
     ).toBeTruthy();
+  });
+
+  it('explains once how to read documents SECOP blocks', () => {
+    render(<DocumentList documents={[doc('blocked'), doc('parsed')]} />);
+    expect(screen.getAllByText(BLOCKED_NOTE)).toHaveLength(1);
+  });
+
+  it('no blocked documents, no note', () => {
+    render(<DocumentList documents={[doc('parsed')]} />);
+    expect(screen.queryByText(BLOCKED_NOTE)).toBeNull();
   });
 
   it('a failed upload says it could not be read', () => {

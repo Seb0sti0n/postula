@@ -19,9 +19,11 @@ What exists today:
 - Matching, which ranks open processes for a company profile and explains each match.
 - A Next.js web app that streams the results.
 - A page per process with its data, its SECOP documents and a chat that answers from them. The
-  first visit reads up to 8 of the process's PDFs (the likeliest pliegos first); anyone can upload
-  a PDF the process is missing. Answers cite the document and page, and say so when the documents
-  don't cover the question.
+  first visit tries to read up to 8 of the process's PDFs (the likeliest pliegos first), and anyone
+  can upload a PDF. Since December 2026 SECOP's firewall blocks automatic downloads from clients
+  that don't run JavaScript, and Postula doesn't pretend to be a browser, so for now the pliego
+  has to be uploaded. Answers cite the document and page, and say so when the documents don't
+  cover the question.
 - On each process page, the contracting entity's track record: its competitive contracts since
   January of last year, how many went to pymes, the typical value and who wins most often.
 - An optional "improve your results" profile (RUP, experience, financial indicators,
