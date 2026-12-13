@@ -118,6 +118,14 @@ export class ProcessesRepository {
     return this.db.$count(processes, eq(processes.isOpen, true));
   }
 
+  /** Open processes still accepting offers, unlike `countOpen`, which the sync uses before closing stale ones. */
+  countOpenAhead(now: Date): Promise<number> {
+    return this.db.$count(
+      processes,
+      and(eq(processes.isOpen, true), gt(processes.offerDeadline, now)),
+    );
+  }
+
   /**
    * Closes open processes the sync has not seen since `seenAt`; returns how many.
    * With `onlyExpired`, closes just those whose offer deadline has also passed.

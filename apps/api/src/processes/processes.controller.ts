@@ -119,6 +119,12 @@ export class ProcessesController {
 
   private readonly listing = new Map<string, Promise<boolean>>();
 
+  // Declared before ':id', which would otherwise read "open-count" as an id.
+  @Get('open-count')
+  async openCount(): Promise<{ open: number }> {
+    return { open: await this.processes.countOpenAhead(new Date()) };
+  }
+
   @Get(':id')
   async detail(
     @Param('id') id: string,

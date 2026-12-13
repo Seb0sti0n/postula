@@ -99,6 +99,28 @@ describe('GET /api/processes/:id (e2e)', () => {
     await vi.waitFor(() => expect(schedule).toHaveBeenCalledWith('CO1.BDOS.1'));
   });
 
+  it('counts open processes whose deadline is ahead', async () => {
+    const seed = (id: string, isOpen: boolean, days: number) => ({
+      id,
+      contentKey: id,
+      entity: 'ENTIDAD',
+      description: 'x',
+      modality: 'Mínima cuantía',
+      isOpen,
+      offerDeadline: new Date(Date.now() + days * 86_400_000),
+      firstSeenAt: new Date(),
+      lastSeenAt: new Date(),
+    });
+    await db.delete(processes);
+    await db
+      .insert(processes)
+      .values([seed('a', true, 1), seed('b', true, -1), seed('c', false, 1)]);
+    const res = await request(app.getHttpServer())
+      .get('/api/processes/open-count')
+      .expect(200);
+    expect(res.body).toEqual({ open: 1 });
+  });
+
   it('an unknown id is 404', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/processes/nope')
