@@ -42,6 +42,8 @@ beforeEach(() => {
     vi.fn((url: string, init?: RequestInit) => {
       if (url === '/api/categories') return Promise.resolve(json(CATS));
       if (url === '/api/departments') return Promise.resolve(json(['Meta']));
+      if (url === '/api/processes/open-count')
+        return Promise.resolve(json({ open: 1655 }));
       posts.push({ signal: init!.signal! });
       return Promise.resolve(onPost(init!));
     }),
@@ -207,6 +209,36 @@ describe('Home', () => {
     render(<Home />);
     await screen.findByText('REF-a');
     expect(screen.queryByText(NUDGE)).toBeNull();
+  });
+
+  it("shows the hero and today's count", async () => {
+    render(<Home />);
+    await screen.findByRole('heading', { name: '¿Qué vende tu empresa?' });
+    await waitFor(() =>
+      expect(screen.getByText(/Te mostramos/).textContent).toContain(
+        'Hoy hay 1.655 abiertos.',
+      ),
+    );
+  });
+
+  it('the hero works without the count', async () => {
+    const ok = fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url === '/api/processes/open-count'
+          ? Promise.reject(new Error('down'))
+          : ok(url, init),
+      ),
+    );
+    render(<Home />);
+    await screen.findByRole('searchbox', {
+      name: 'Busca tu actividad, hasta tres',
+    });
+    expect(
+      screen.getByRole('heading', { name: '¿Qué vende tu empresa?' }),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Hoy hay/)).toBeNull();
   });
 
   it('opening /#mejora opens the optional section', async () => {

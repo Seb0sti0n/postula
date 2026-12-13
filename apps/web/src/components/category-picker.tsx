@@ -36,8 +36,8 @@ export function CategoryPicker({
 
   return (
     <div className="space-y-3">
-      <label htmlFor="category-search" className="block text-lg font-semibold">
-        ¿Qué vendes?
+      <label htmlFor="category-search" className="block text-lg">
+        Busca tu actividad, hasta tres
       </label>
       <input
         id="category-search"
@@ -50,12 +50,12 @@ export function CategoryPicker({
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Busca tu actividad, p. ej. aseo, software, obras"
         aria-describedby="category-hint"
-        className="w-full rounded-lg border border-gray-400 px-3 py-2"
+        className="min-h-14 w-full rounded-lg border-2 border-linea bg-superficie px-4 text-lg"
       />
       <p
         id="category-hint"
         aria-live="polite"
-        className="text-sm text-gray-600 dark:text-gray-400"
+        className="text-sm text-tinta-suave"
       >
         {full ? 'Máximo 3 actividades' : 'Elige hasta 3 actividades.'}
       </p>
@@ -70,7 +70,7 @@ export function CategoryPicker({
                   onChange(value.filter((id) => id !== c.id));
                   searchRef.current?.focus();
                 }}
-                className="rounded-full bg-blue-700 px-3 py-1 text-sm text-white"
+                className="min-h-10 rounded-full bg-sello px-4 font-bold text-papel"
               >
                 {c.name} <span aria-hidden>×</span>
               </button>
@@ -78,27 +78,24 @@ export function CategoryPicker({
           ))}
         </ul>
       )}
-      <ul className="max-h-64 min-w-0 divide-y divide-gray-200 overflow-y-auto rounded-lg border border-gray-300">
+      <ul className="max-h-64 min-w-0 divide-y divide-linea overflow-y-auto rounded-lg border-2 border-linea bg-superficie">
         {matches.map((c) => (
           <li key={c.id}>
             <button
               type="button"
               disabled={full}
               onClick={() => onChange([...value, c.id])}
-              className="block min-h-12 w-full px-3 py-2 text-left hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-blue-950"
+              className="block min-h-12 w-full px-3 py-2 text-left hover:bg-sello-fondo disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span className="block font-medium">{c.name}</span>
-              <span className="block text-sm text-gray-600 dark:text-gray-400">
+              <span className="block text-sm text-tinta-suave">
                 {c.description}
               </span>
             </button>
           </li>
         ))}
       </ul>
-      <p
-        aria-live="polite"
-        className="text-sm text-gray-600 dark:text-gray-400"
-      >
+      <p aria-live="polite" className="text-sm text-tinta-suave">
         {matches.length === 0 && 'No encontramos esa actividad.'}
       </p>
     </div>

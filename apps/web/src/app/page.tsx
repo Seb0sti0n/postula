@@ -30,6 +30,7 @@ export default function Home() {
   const [profile, setProfile] = useState<Partial<CompanyProfile> | null>(null);
   const [qualifications, setQualifications] = useState(EMPTY_QUALIFICATIONS);
   const [editing, setEditing] = useState(true);
+  const [openCount, setOpenCount] = useState<number | null>(null);
   const [state, setState] = useState(initialMatchState);
   const abortRef = useRef<AbortController | null>(null);
   const optionsAbortRef = useRef<AbortController | null>(null);
@@ -95,6 +96,15 @@ export default function Home() {
   }, [search]);
 
   useEffect(() => {
+    const ctrl = new AbortController();
+    getJson<{ open: number }>('/api/processes/open-count', ctrl.signal).then(
+      (r) => setOpenCount(r.open),
+      () => {}, // the hero reads fine without the number
+    );
+    return () => ctrl.abort();
+  }, []);
+
+  useEffect(() => {
     loadOptions();
     return () => {
       optionsAbortRef.current?.abort();
@@ -113,21 +123,46 @@ export default function Home() {
   };
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-3xl space-y-6 px-4 py-6 sm:py-10">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-bold">Postula</h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          Licitaciones abiertas del SECOP II a las que tu pyme puede
-          presentarse.
-        </p>
+    <main className="mx-auto w-full min-w-0 max-w-[72rem] space-y-6 px-4 py-6 sm:py-10">
+      <header className="flex min-h-12 items-center justify-between gap-4">
+        <span className="text-xl font-bold">Postula</span>
+        {!editing && (
+          <button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="min-h-12 rounded-lg border-2 border-linea bg-superficie px-4 font-bold"
+          >
+            Editar perfil
+          </button>
+        )}
       </header>
+      {editing && (
+        <section className="max-w-[40rem] space-y-3">
+          <h1 className="text-[clamp(2.25rem,1.6rem+2.5vw,3.25rem)] font-extrabold tracking-tight">
+            ¿Qué vende tu empresa?
+          </h1>
+          <p className="text-lg">
+            Te mostramos los procesos del SECOP II a los que puedes presentarte.
+            {openCount !== null && (
+              <>
+                {' '}
+                Hoy hay{' '}
+                <span className="font-extrabold text-sello">
+                  {openCount.toLocaleString('es-CO')}
+                </span>{' '}
+                abiertos.
+              </>
+            )}
+          </p>
+        </section>
+      )}
       {optionsFailed ? (
         <div className="space-y-3">
           <p>No pudimos cargar el formulario.</p>
           <button
             type="button"
             onClick={loadOptions}
-            className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white"
+            className="min-h-12 rounded-lg bg-sello px-4 font-bold text-papel"
           >
             Intentar de nuevo
           </button>
@@ -144,15 +179,8 @@ export default function Home() {
         />
       ) : (
         <>
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="rounded-lg border border-gray-400 px-4 py-2 font-semibold"
-          >
-            Editar perfil
-          </button>
           {!hasQualifications(qualifications) && (
-            <p className="rounded-lg border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-100">
+            <p className="rounded-lg border border-linea bg-sello-fondo p-3 text-sm">
               {/* Set the hash first: the form reads it when it mounts. */}
               <a
                 href="#mejora"

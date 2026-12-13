@@ -31,7 +31,8 @@ const setup = (initial?: Parameters<typeof ProfileForm>[0]['initial']) => {
   return { onSubmit, user: userEvent.setup() };
 };
 const submit = () => screen.getByRole('button', { name: 'Ver procesos' });
-const search = () => screen.getByRole('searchbox', { name: '¿Qué vendes?' });
+const search = () =>
+  screen.getByRole('searchbox', { name: 'Busca tu actividad, hasta tres' });
 
 describe('ProfileForm', () => {
   it('submit is disabled until an activity is picked', async () => {
@@ -85,14 +86,34 @@ describe('ProfileForm', () => {
     );
   });
 
-  it('Todo el país submits no departments', async () => {
-    const { user, onSubmit } = setup({
-      categoryIds: ['aseo'],
-      departments: ['Meta'],
-    });
+  it('department checkboxes appear only after Elegir departamentos', async () => {
+    const { user } = setup();
+    expect(screen.queryByLabelText('Meta')).toBeNull();
+    expect(
+      (screen.getByLabelText('Todo el país') as HTMLInputElement).checked,
+    ).toBe(true);
+    await user.click(screen.getByLabelText('Elegir departamentos'));
+    expect(screen.getByLabelText('Meta')).toBeTruthy();
+  });
+
+  it('going back to Todo el país submits no departments', async () => {
+    const { user, onSubmit } = setup({ categoryIds: ['aseo'] });
+    await user.click(screen.getByLabelText('Elegir departamentos'));
+    await user.click(screen.getByLabelText('Meta'));
     await user.click(screen.getByLabelText('Todo el país'));
     await user.click(submit());
     expect(onSubmit.mock.calls[0]![0].departments).toEqual([]);
+  });
+
+  it('a profile saved with departments opens on Elegir departamentos', () => {
+    setup({ categoryIds: ['aseo'], departments: ['Meta'] });
+    expect(
+      (screen.getByLabelText('Elegir departamentos') as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    expect((screen.getByLabelText('Meta') as HTMLInputElement).checked).toBe(
+      true,
+    );
   });
 
   it('pre-fills from initial', async () => {
