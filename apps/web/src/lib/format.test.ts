@@ -48,6 +48,14 @@ describe('format', () => {
   });
 });
 
+describe('calmCaps leading characters', () => {
+  it('capitalizes the first letter even after digits, quotes or opening marks', () => {
+    expect(calmCaps('2 BOLSAS DE ASEO')).toBe('2 Bolsas de aseo');
+    expect(calmCaps('"SUMINISTRO DE ASEO"')).toBe('"Suministro de aseo"');
+    expect(calmCaps('¿QUÉ NECESITA?')).toBe('¿Qué necesita?');
+  });
+});
+
 describe('processTitle', () => {
   const p = (
     reference: string | null,

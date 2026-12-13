@@ -39,7 +39,7 @@ export function formatRelative(iso: string, now: Date): string {
 /** SECOP cuts the reference at 200 characters; past that the description is the readable title. */
 const SECOP_REFERENCE_LIMIT = 200;
 const SMALL_WORDS = new Set(
-  'a al con de del e el en es ha han hay la las le les lo los mas más ni no o para por que se ser son sin su sus u un una uso y ya año mes red ley vía via sur gas luz dos'.split(
+  'a al con de del e el en es ha han hay la las le les lo los mas más ni no o para por que se ser son sin su sus u un una uso y ya año mes red ley vía via sur gas luz dos qué'.split(
     ' ',
   ),
 );
@@ -58,7 +58,10 @@ export function calmCaps(text: string): string {
         ? w
         : w.toLowerCase(),
     )
-    .replace(/(^|[.!?]\s+)(\p{L})/gu, (_, pre, c) => pre + c.toUpperCase());
+    .replace(
+      /(^[^\p{L}]*|[.!?]\s+)(\p{L})/gu,
+      (_, pre, c) => pre + c.toUpperCase(),
+    );
 }
 
 /** A readable title: the whole reference or the description, with SECOP's all-caps calmed to sentence case. */
