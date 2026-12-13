@@ -136,13 +136,18 @@ function ProcessView() {
             <EntityHistory processId={id} entity={load.detail.process.entity} />
             <section className="mt-9 space-y-3">
               <h2 className="text-[1.375rem] font-extrabold">Documentos</h2>
-              {needsUpload || showUpload ? (
+              {(needsUpload || showUpload) && (
                 <UploadBox
                   processId={id}
                   clientId={clientId}
                   onUploaded={addDocument}
                 />
-              ) : (
+              )}
+              <DocumentList
+                documents={docs}
+                listed={load.detail.documentsListed}
+              />
+              {!(needsUpload || showUpload) && (
                 <button
                   type="button"
                   onClick={() => setShowUpload(true)}
@@ -151,10 +156,6 @@ function ProcessView() {
                   Subir un PDF
                 </button>
               )}
-              <DocumentList
-                documents={docs}
-                listed={load.detail.documentsListed}
-              />
             </section>
           </div>
           <ChatPanel

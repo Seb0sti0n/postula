@@ -106,6 +106,16 @@ describe('ProcessPage', () => {
     ).toBeTruthy();
   });
 
+  it('the optional upload button comes after the document list', async () => {
+    fetchMock.mockResolvedValue(Response.json(detail('parsed')));
+    render(<ProcessPage />);
+    const button = await screen.findByRole('button', { name: 'Subir un PDF' });
+    const list = screen.getByText('Pliego d0').closest('ul')!;
+    expect(
+      list.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('shows the process before the history arrives', async () => {
     historyFetch.mockReturnValue(new Promise(() => {}));
     fetchMock.mockResolvedValue(Response.json(detail('parsed')));
