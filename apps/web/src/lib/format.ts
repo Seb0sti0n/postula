@@ -48,6 +48,19 @@ const ACRONYMS = new Set(
   'ACPM ICBF SENA DIAN UAESP INVIAS SECOP IDRD INPEC DANE IDEAM'.split(' '),
 );
 
+/** Sentence case for SECOP's all-caps text; mixed-case text is returned as is. */
+export function calmCaps(text: string): string {
+  const letters = text.replace(/[^\p{L}]/gu, '');
+  if (!letters || letters !== letters.toUpperCase()) return text;
+  return text
+    .replace(/\p{L}+/gu, (w) =>
+      ACRONYMS.has(w) || (w.length <= 3 && !SMALL_WORDS.has(w.toLowerCase()))
+        ? w
+        : w.toLowerCase(),
+    )
+    .replace(/(^|[.!?]\s+)(\p{L})/gu, (_, pre, c) => pre + c.toUpperCase());
+}
+
 /** A readable title: the whole reference or the description, with SECOP's all-caps calmed to sentence case. */
 export function processTitle(p: {
   reference: string | null;
@@ -57,13 +70,5 @@ export function processTitle(p: {
     p.reference && p.reference.length < SECOP_REFERENCE_LIMIT
       ? p.reference
       : p.description || (p.reference ?? '');
-  const letters = text.replace(/[^\p{L}]/gu, '');
-  if (!letters || letters !== letters.toUpperCase()) return text;
-  return text
-    .replace(/\p{L}+/gu, (w) =>
-      ACRONYMS.has(w) || (w.length <= 3 && !SMALL_WORDS.has(w.toLowerCase()))
-        ? w
-        : w.toLowerCase(),
-    )
-    .replace(/\p{L}/u, (c) => c.toUpperCase());
+  return calmCaps(text);
 }

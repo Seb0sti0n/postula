@@ -1,5 +1,10 @@
 import type { ProcessDetail } from '@/lib/api-types';
-import { formatCop, formatDeadline, processTitle } from '@/lib/format';
+import {
+  calmCaps,
+  formatCop,
+  formatDeadline,
+  processTitle,
+} from '@/lib/format';
 import { DeadlineStamp } from './deadline-stamp';
 
 export function ProcessData({
@@ -39,7 +44,7 @@ export function ProcessData({
         <p className="mb-3 font-bold">Este proceso ya no recibe ofertas.</p>
       )}
       <p className="max-w-prose whitespace-pre-line break-words text-lg">
-        {p.descriptionFull}
+        {calmCaps(p.descriptionFull)}
       </p>
       {p.secopUrl && (
         <a

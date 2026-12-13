@@ -220,7 +220,7 @@ export function ChatPanel({
             </p>
           )}
           <label className="block space-y-1">
-            <span className="mb-1 block text-sm font-semibold">
+            <span className="mb-1 block text-sm font-bold">
               Pregunta sobre este proceso, p. ej. ¿qué experiencia piden?
             </span>
             <textarea

@@ -40,6 +40,20 @@ const pdf = (size = 5) => {
 };
 
 describe('UploadBox', () => {
+  it('says SECOP blocked the download, once, when told so', () => {
+    render(
+      <UploadBox
+        processId="CO1.REQ.1"
+        clientId="c-1"
+        onUploaded={vi.fn()}
+        blocked
+      />,
+    );
+    expect(screen.getAllByText(/SECOP está bloqueando/)).toHaveLength(1);
+    expect(screen.getByText(/máximo 20 MB/)).toBeTruthy();
+    expect(screen.queryByText(/No pudimos leer el pliego/)).toBeNull();
+  });
+
   it('rejects a non-PDF without uploading', async () => {
     const { input } = setup();
     await userEvent.upload(

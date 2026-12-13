@@ -113,10 +113,12 @@ function ProcessView() {
     );
 
   const docs = load.kind === 'ready' ? load.detail.documents : [];
+  const blocked = docs.some((d) => d.status === 'blocked');
   const needsUpload =
     load.kind === 'ready' &&
     !docs.some((d) => d.status === 'parsed') &&
     !docs.some(reading);
+  const showBox = needsUpload || showUpload || blocked;
 
   return (
     <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 px-4 py-6 sm:py-10">
@@ -136,18 +138,19 @@ function ProcessView() {
             <EntityHistory processId={id} entity={load.detail.process.entity} />
             <section className="mt-9 space-y-3">
               <h2 className="text-[1.375rem] font-extrabold">Documentos</h2>
-              {(needsUpload || showUpload) && (
+              {showBox && (
                 <UploadBox
                   processId={id}
                   clientId={clientId}
                   onUploaded={addDocument}
+                  blocked={blocked}
                 />
               )}
               <DocumentList
                 documents={docs}
                 listed={load.detail.documentsListed}
               />
-              {!(needsUpload || showUpload) && (
+              {!showBox && (
                 <button
                   type="button"
                   onClick={() => setShowUpload(true)}

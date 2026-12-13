@@ -24,7 +24,7 @@ export function renderCitations(
         target="_blank"
         rel="noopener noreferrer"
         title={title}
-        className="text-blue-700 underline dark:text-blue-400"
+        className="text-sello underline"
       >
         {part}
       </a>

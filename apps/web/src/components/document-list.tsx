@@ -29,39 +29,31 @@ export function DocumentList({
       </p>
     );
   return (
-    <>
-      {documents.some((d) => d.status === 'blocked') && (
-        <p className="text-tinta-suave">
-          SECOP está bloqueando las descargas automáticas. Abre el documento con
-          su enlace y súbelo aquí para que el chat lo lea.
-        </p>
-      )}
-      <ul aria-live="polite">
-        {documents.map((d) => (
-          <li
-            key={d.id}
-            className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-linea py-3"
-          >
-            {d.url ? (
-              <a
-                href={d.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-w-0 break-words font-bold text-sello underline"
-              >
-                {d.name}
-              </a>
-            ) : (
-              <span className="min-w-0 break-words font-bold">{d.name}</span>
-            )}
-            <span className="text-sm text-tinta-suave">
-              {d.status === 'failed' && d.source === 'upload'
-                ? 'No se pudo leer'
-                : STATUS_TEXT[d.status]}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </>
+    <ul aria-live="polite">
+      {documents.map((d) => (
+        <li
+          key={d.id}
+          className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-linea py-3"
+        >
+          {d.url ? (
+            <a
+              href={d.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-w-0 break-words font-bold text-sello underline"
+            >
+              {d.name}
+            </a>
+          ) : (
+            <span className="min-w-0 break-words font-bold">{d.name}</span>
+          )}
+          <span className="text-sm text-tinta-suave">
+            {d.status === 'failed' && d.source === 'upload'
+              ? 'No se pudo leer'
+              : STATUS_TEXT[d.status]}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

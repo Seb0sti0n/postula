@@ -35,7 +35,7 @@ export function QualificationsFields({
   return (
     <div className="space-y-4 pt-4">
       <fieldset className="space-y-1">
-        <legend className="font-semibold">¿Estás inscrito en el RUP?</legend>
+        <legend className="font-bold">¿Estás inscrito en el RUP?</legend>
         {(
           [
             ['Sí', true],
@@ -59,7 +59,7 @@ export function QualificationsFields({
       </fieldset>
 
       <div className="space-y-1">
-        <label htmlFor="rup-codes" className="block font-semibold">
+        <label htmlFor="rup-codes" className="block font-bold">
           Códigos UNSPSC de tu RUP (6 u 8 dígitos, separados por comas)
         </label>
         <input
@@ -82,7 +82,7 @@ export function QualificationsFields({
 
       {NUMBERS.map(([key, label]) => (
         <div key={key} className="space-y-1">
-          <label htmlFor={key} className="block font-semibold">
+          <label htmlFor={key} className="block font-bold">
             {label}
           </label>
           <input
@@ -110,7 +110,7 @@ export function QualificationsFields({
         ] as const
       ).map(([key, label]) => (
         <div key={key} className="space-y-1">
-          <label htmlFor={key} className="block font-semibold">
+          <label htmlFor={key} className="block font-bold">
             {label}
           </label>
           <textarea

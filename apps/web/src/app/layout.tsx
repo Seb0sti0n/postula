@@ -7,6 +7,7 @@ const font = Atkinson_Hyperlegible_Next({
   subsets: ['latin', 'latin-ext'],
   variable: '--font-atkinson',
   display: 'swap',
+  adjustFontFallback: false, // Next has no metrics for this font and only warns
 });
 
 export const metadata: Metadata = {

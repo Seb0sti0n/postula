@@ -3,6 +3,7 @@ import {
   formatCop,
   formatDeadline,
   formatRelative,
+  calmCaps,
   processTitle,
 } from './format';
 
@@ -87,5 +88,17 @@ describe('processTitle', () => {
     expect(processTitle(p('Suministro de ACPM para la UAESP'))).toBe(
       'Suministro de ACPM para la UAESP',
     );
+  });
+});
+
+describe('calmCaps', () => {
+  it('sentence-cases every sentence of an all-caps paragraph', () => {
+    expect(
+      calmCaps('SE REQUIERE ASEO PARA EL ICBF. ENTREGA EN BOGOTÁ! TODO EL AÑO'),
+    ).toBe('Se requiere aseo para el ICBF. Entrega en bogotá! Todo el año');
+  });
+
+  it('leaves mixed-case text alone', () => {
+    expect(calmCaps('Aseo para el ICBF')).toBe('Aseo para el ICBF');
   });
 });

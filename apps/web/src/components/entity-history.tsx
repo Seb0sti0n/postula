@@ -72,54 +72,59 @@ export function EntityHistory({
                 ` Valor típico: ${formatCop(h.medianCop)}.`}
             </p>
             {h.topWinners.length > 0 && (
-              <table className="w-full border-collapse">
-                <caption className="pb-2 text-left text-tinta-suave">
-                  Quién gana más seguido
-                </caption>
-                <thead>
-                  <tr className="text-tinta-suave">
-                    <th scope="col" className="p-2 text-left font-bold">
-                      Empresa
-                    </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap p-2 text-right font-bold"
-                    >
-                      Contratos
-                    </th>
-                    <th
-                      scope="col"
-                      className="whitespace-nowrap p-2 text-right font-bold"
-                    >
-                      Total
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {h.topWinners.map((w) => (
-                    <tr
-                      key={`${w.name}|${w.isPyme}`}
-                      className="border-t border-linea align-top"
-                    >
-                      <td className="break-words p-2">
-                        {w.name}
-                        {w.isPyme && (
-                          <>
-                            {' '}
-                            <span className="font-bold text-pyme">pyme</span>
-                          </>
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap p-2 text-right">
-                        {w.contracts}
-                      </td>
-                      <td className="whitespace-nowrap p-2 text-right">
-                        {formatCop(w.totalCop)}
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse">
+                  <caption className="pb-2 text-left text-tinta-suave">
+                    Quién gana más seguido
+                  </caption>
+                  <thead>
+                    <tr className="text-tinta-suave">
+                      <th
+                        scope="col"
+                        className="p-2 text-left text-sm font-bold"
+                      >
+                        Empresa
+                      </th>
+                      <th
+                        scope="col"
+                        className="whitespace-nowrap p-2 text-right text-sm font-bold"
+                      >
+                        Contratos
+                      </th>
+                      <th
+                        scope="col"
+                        className="whitespace-nowrap p-2 text-right text-sm font-bold"
+                      >
+                        Total
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {h.topWinners.map((w) => (
+                      <tr
+                        key={`${w.name}|${w.isPyme}`}
+                        className="border-t border-linea align-top"
+                      >
+                        <td className="wrap-anywhere p-2">
+                          {w.name}
+                          {w.isPyme && (
+                            <>
+                              {' '}
+                              <span className="font-bold text-pyme">pyme</span>
+                            </>
+                          )}
+                        </td>
+                        <td className="whitespace-nowrap p-2 text-right">
+                          {w.contracts}
+                        </td>
+                        <td className="whitespace-nowrap p-2 text-right">
+                          {formatCop(w.totalCop)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </>
         )}

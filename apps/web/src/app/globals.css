@@ -29,20 +29,23 @@
   interpolate-size: allow-keywords;
 }
 
-body {
-  /* Scale the fallback font to the web font so the swap does not shift the layout. */
-  font-size-adjust: from-font;
-  @apply bg-papel font-sans text-tinta tabular-nums;
-}
+@layer base {
+  body {
+    /* Atkinson's x-height ratio: from-font does nothing during the swap, when only the fallback is loaded. */
+    font-size-adjust: 0.496;
+    @apply bg-papel font-sans text-tinta tabular-nums;
+  }
 
-:focus-visible {
-  @apply outline-3 outline-offset-2 outline-sello;
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-sello;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   details::details-content {
     block-size: 0;
     overflow: clip;
+    overflow-clip-margin: 0.5rem;
     transition:
       block-size 0.2s,
       content-visibility 0.2s allow-discrete;

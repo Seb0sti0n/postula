@@ -85,9 +85,9 @@ export function CategoryPicker({
               type="button"
               disabled={full}
               onClick={() => onChange([...value, c.id])}
-              className="block min-h-12 w-full px-3 py-2 text-left hover:bg-sello-fondo disabled:cursor-not-allowed disabled:opacity-50"
+              className="block min-h-12 w-full px-3 focus-visible:outline-offset-[-3px] py-2 text-left hover:bg-sello-fondo disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <span className="block font-medium">{c.name}</span>
+              <span className="block font-bold">{c.name}</span>
               <span className="block text-sm text-tinta-suave">
                 {c.description}
               </span>

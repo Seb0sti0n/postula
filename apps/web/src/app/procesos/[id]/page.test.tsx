@@ -106,6 +106,13 @@ describe('ProcessPage', () => {
     ).toBeTruthy();
   });
 
+  it('blocked documents show the SECOP note once, in the upload box', async () => {
+    fetchMock.mockResolvedValue(Response.json(detail('blocked', 'parsed')));
+    render(<ProcessPage />);
+    await screen.findByLabelText('Subir PDF');
+    expect(screen.getAllByText(/SECOP está bloqueando/)).toHaveLength(1);
+  });
+
   it('the optional upload button comes after the document list', async () => {
     fetchMock.mockResolvedValue(Response.json(detail('parsed')));
     render(<ProcessPage />);

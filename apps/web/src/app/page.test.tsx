@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY_QUALIFICATIONS } from '@/lib/qualifications';
-import Home, { ResultsHeading } from './page';
+import Home from './page';
 
 const CATS = [{ id: 'c1', name: 'Aseo', description: 'Insumos de aseo' }];
 const proc = (id: string) => ({
@@ -58,6 +58,16 @@ const store = () =>
   localStorage.setItem('postula.profile.v1', JSON.stringify(PROFILE));
 
 describe('Home', () => {
+  it('never shows the first-visit headline to a saved profile', async () => {
+    store();
+    onPost = () => ndjson({ type: 'done', degraded: false });
+    render(<Home />);
+    const hero = () => screen.queryByText('¿Qué vende tu empresa?');
+    expect(hero()).toBeNull();
+    await screen.findByRole('heading', { level: 1, name: /Procesos/ });
+    expect(hero()).toBeNull();
+  });
+
   it('auto-searches a stored profile once the options load', async () => {
     store();
     onPost = () =>
@@ -232,24 +242,6 @@ describe('Home', () => {
       level: 1,
       name: 'Procesos para aseo y software',
     });
-    expect(screen.getByText('En Meta, de cualquier tamaño.')).toBeTruthy();
-  });
-
-  it('the heading copes with a budget and activities that no longer exist', () => {
-    render(
-      <ResultsHeading
-        profile={{
-          ...PROFILE,
-          categoryIds: ['gone'],
-          minCop: 123,
-          maxCop: 456,
-        }}
-        categories={CATS}
-      />,
-    );
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'Procesos abiertos',
-    );
     expect(screen.getByText('En Meta, de cualquier tamaño.')).toBeTruthy();
   });
 

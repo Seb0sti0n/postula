@@ -29,8 +29,8 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const list = (xs: string[]) =>
   xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`;
 
-// Exported for its test: loadProfile already cleans stored data, so the page can't reach the fallbacks.
-export function ResultsHeading({
+// The fallbacks cover stale data, though loadProfile already cleans what it loads.
+function ResultsHeading({
   profile,
   categories,
 }: {
@@ -180,7 +180,7 @@ export default function Home() {
           </button>
         )}
       </header>
-      {editing && (
+      {editing && options && (
         <section className="max-w-[40rem] space-y-3">
           <h1 className="text-[clamp(2.25rem,1.6rem+2.5vw,3.25rem)] font-extrabold tracking-tight">
             ¿Qué vende tu empresa?
