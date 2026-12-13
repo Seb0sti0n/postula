@@ -16,7 +16,9 @@ describe('DeadlineStamp', () => {
 
   it('today and tomorrow are urgent, later is not', () => {
     const urgent = (deadline: string) => {
-      const { container } = render(<DeadlineStamp deadline={deadline} now={now} />);
+      const { container } = render(
+        <DeadlineStamp deadline={deadline} now={now} />,
+      );
       return container.firstElementChild?.getAttribute('data-urgent');
     };
     expect(urgent('2026-12-03T22:00:00Z')).toBe('true');
@@ -27,14 +29,18 @@ describe('DeadlineStamp', () => {
   it('has an accessible label with the full date', () => {
     render(<DeadlineStamp deadline="2026-12-10T03:00:00Z" now={now} />);
     expect(
-      screen.getByLabelText(`Cierra el ${formatDeadline('2026-12-10T03:00:00Z')}`),
+      screen.getByLabelText(
+        `Cierra el ${formatDeadline('2026-12-10T03:00:00Z')}`,
+      ),
     ).toBeTruthy();
   });
 
   it('says a closed process closed', () => {
     render(<DeadlineStamp deadline="2026-12-01T22:00:00Z" now={now} />);
     expect(
-      screen.getByLabelText(`Cerró el ${formatDeadline('2026-12-01T22:00:00Z')}`),
+      screen.getByLabelText(
+        `Cerró el ${formatDeadline('2026-12-01T22:00:00Z')}`,
+      ),
     ).toBeTruthy();
   });
 });
