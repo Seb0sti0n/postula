@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { DegradedCause } from '@/lib/api-types';
 import type { MatchState } from '@/lib/match-state';
 import { ProcessCard } from './process-card';
@@ -21,24 +22,29 @@ const STATUS: Partial<Record<MatchState['status'], string>> = {
 export function MatchList({
   state,
   onRetry,
+  nudge,
 }: {
   state: MatchState;
   onRetry: () => void;
+  nudge?: ReactNode;
 }) {
   const now = new Date();
   const { status, shown, degraded } = state;
   return (
-    <section className="min-w-0 space-y-4">
+    <section className="min-w-0 max-w-[56rem] space-y-4">
       <div aria-live="polite" className="space-y-4">
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          {STATUS[status]}
-        </p>
-        {degraded && (
-          <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
-            {degraded === 'error' && shown.some((m) => m.reason)
-              ? 'La clasificación con IA se interrumpió; mostramos primero los procesos que alcanzó a revisar y luego el resto sin ordenar.'
-              : NOTICES[degraded]}
-          </p>
+        <p className="text-sm text-tinta-suave">{STATUS[status]}</p>
+        {(degraded || nudge) && (
+          <div className="space-y-2 rounded-r-lg border-l-4 border-sello bg-sello-fondo px-4 py-3">
+            {degraded && (
+              <p>
+                {degraded === 'error' && shown.some((m) => m.reason)
+                  ? 'La clasificación con IA se interrumpió; mostramos primero los procesos que alcanzó a revisar y luego el resto sin ordenar.'
+                  : NOTICES[degraded]}
+              </p>
+            )}
+            {nudge}
+          </div>
         )}
         {status === 'error' && (
           <div className="space-y-3">
@@ -46,7 +52,7 @@ export function MatchList({
             <button
               type="button"
               onClick={onRetry}
-              className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white"
+              className="min-h-12 rounded-lg bg-sello px-4 font-bold text-papel"
             >
               Intentar de nuevo
             </button>

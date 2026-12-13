@@ -108,6 +108,22 @@ describe('MatchList', () => {
     expect(links[0]!.closest('h2')).toBeTruthy();
   });
 
+  it('each card shows the deadline stamp and the value', () => {
+    render(
+      <MatchList
+        state={state({
+          status: 'done',
+          shown: [{ process: view(), reason: null }],
+        })}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByRole('img', { name: /^Cerró el|^Cierra el/ }),
+    ).toBeTruthy();
+    expect(screen.getByText(/1\.000\.000/)).toBeTruthy();
+  });
+
   it('shows no link when secopUrl is null', () => {
     render(
       <MatchList

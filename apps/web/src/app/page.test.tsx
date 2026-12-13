@@ -211,6 +211,45 @@ describe('Home', () => {
     expect(screen.queryByText(NUDGE)).toBeNull();
   });
 
+  it('the results heading names the activities and the scope', async () => {
+    localStorage.setItem(
+      'postula.profile.v1',
+      JSON.stringify({ ...PROFILE, categoryIds: ['c1', 'c2'] }),
+    );
+    onPost = done;
+    const cats = [...CATS, { id: 'c2', name: 'Software', description: 'x' }];
+    const base = fetch;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init?: RequestInit) =>
+        url === '/api/categories'
+          ? Promise.resolve(json(cats))
+          : base(url, init),
+      ),
+    );
+    render(<Home />);
+    await screen.findByRole('heading', {
+      level: 1,
+      name: 'Procesos para aseo y software',
+    });
+    expect(screen.getByText('En Meta, de cualquier tamaño.')).toBeTruthy();
+  });
+
+  it('degraded text and the nudge share one notice', async () => {
+    store();
+    onPost = () =>
+      ndjson(
+        { type: 'candidates', processes: [proc('a')] },
+        { type: 'done', degraded: true, cause: 'budget' },
+      );
+    render(<Home />);
+    const nudge = await screen.findByText(NUDGE);
+    const degraded = await screen.findByText(/Alcanzamos el límite/);
+    const box = nudge.closest('div')!;
+    expect(box.contains(degraded)).toBe(true);
+    expect(box.className).toContain('bg-sello-fondo');
+  });
+
   it("shows the hero and today's count", async () => {
     render(<Home />);
     await screen.findByRole('heading', { name: '¿Qué vende tu empresa?' });

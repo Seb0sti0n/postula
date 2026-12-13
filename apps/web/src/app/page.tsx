@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CompanyProfile } from '@/lib/api-types';
+import { BUDGET_RANGES } from '@/lib/budget-ranges';
 import { MatchList } from '@/components/match-list';
 import { ProfileForm } from '@/components/profile-form';
 import type { CategoryOption } from '@/components/category-picker';
@@ -22,6 +23,45 @@ async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(String(res.status));
   return (await res.json()) as T;
+}
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const list = (xs: string[]) =>
+  xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`;
+
+function ResultsHeading({
+  profile,
+  categories,
+}: {
+  profile: CompanyProfile;
+  categories: CategoryOption[];
+}) {
+  const activities = categories
+    .filter((c) => profile.categoryIds.includes(c.id))
+    .map((c) => lowerFirst(c.name));
+  const { departments } = profile;
+  const where = !departments.length
+    ? 'En todo el país'
+    : departments.length > 2
+      ? `En ${departments.length} departamentos`
+      : `En ${list(departments)}`;
+  const range = BUDGET_RANGES.find(
+    (r) => r.minCop === profile.minCop && r.maxCop === profile.maxCop,
+  );
+  const size =
+    profile.minCop === null && profile.maxCop === null
+      ? 'de cualquier tamaño'
+      : lowerFirst(range?.label ?? '');
+  return (
+    <div className="max-w-[56rem]">
+      <h1 className="text-[1.75rem] font-extrabold">
+        Procesos para {list(activities)}
+      </h1>
+      <p className="text-tinta-suave">
+        {where}, {size}.
+      </p>
+    </div>
+  );
 }
 
 export default function Home() {
@@ -125,7 +165,7 @@ export default function Home() {
   return (
     <main className="mx-auto w-full min-w-0 max-w-[72rem] space-y-6 px-4 py-6 sm:py-10">
       <header className="flex min-h-12 items-center justify-between gap-4">
-        <span className="text-xl font-bold">Postula</span>
+        <span className="text-[1.375rem] font-extrabold">Postula</span>
         {!editing && (
           <button
             type="button"
@@ -179,24 +219,30 @@ export default function Home() {
         />
       ) : (
         <>
-          {!hasQualifications(qualifications) && (
-            <p className="rounded-lg border border-linea bg-sello-fondo p-3 text-sm">
-              {/* Set the hash first: the form reads it when it mounts. */}
-              <a
-                href="#mejora"
-                onClick={() => {
-                  history.replaceState(null, '', '#mejora');
-                  setEditing(true);
-                }}
-                className="underline"
-              >
-                Completa tu perfil (RUP, experiencia, indicadores) para que el
-                chat pueda decirte si cumples los requisitos.
-              </a>
-            </p>
-          )}
+          <ResultsHeading
+            profile={profile as CompanyProfile}
+            categories={options.categories}
+          />
           <MatchList
             state={state}
+            nudge={
+              !hasQualifications(qualifications) && (
+                <p>
+                  {/* Set the hash first: the form reads it when it mounts. */}
+                  <a
+                    href="#mejora"
+                    onClick={() => {
+                      history.replaceState(null, '', '#mejora');
+                      setEditing(true);
+                    }}
+                    className="underline"
+                  >
+                    Completa tu perfil (RUP, experiencia, indicadores) para que
+                    el chat pueda decirte si cumples los requisitos.
+                  </a>
+                </p>
+              )
+            }
             onRetry={() => profile && void search(profile as CompanyProfile)}
           />
         </>
