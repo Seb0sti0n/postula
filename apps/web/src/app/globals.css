@@ -1,28 +1,53 @@
 @import 'tailwindcss';
 
+@theme inline {
+  --color-papel: var(--papel);
+  --color-superficie: var(--superficie);
+  --color-tinta: var(--tinta);
+  --color-tinta-suave: var(--tinta-suave);
+  --color-sello: var(--sello);
+  --color-sello-fondo: var(--sello-fondo);
+  --color-urgente: var(--urgente);
+  --color-pyme: var(--pyme);
+  --color-linea: var(--linea);
+  --font-sans: var(--font-sans), system-ui, sans-serif;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --papel: light-dark(#f6f7f3, #121614);
+  --superficie: light-dark(#ffffff, #1a201d);
+  --tinta: light-dark(#18211f, #e6ebe4);
+  --tinta-suave: light-dark(#4d5a55, #a7b2ac);
+  --sello: light-dark(#3438a8, #a4a8ff);
+  --sello-fondo: light-dark(#eceefc, #23264a);
+  --urgente: light-dark(#b42318, #ff8f84);
+  --pyme: light-dark(#1e6e47, #7ed6a6);
+  --linea: light-dark(#d7ddd5, #2c3531);
   /* Without this, dark mode left native pickers light: white text on white. */
   color-scheme: light dark;
-  accent-color: light-dark(var(--color-blue-700), var(--color-blue-400));
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  accent-color: var(--sello);
+  interpolate-size: allow-keywords;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  @apply bg-papel font-sans text-tinta tabular-nums;
+}
+
+:focus-visible {
+  @apply outline-3 outline-offset-2 outline-sello;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 0.2s,
+      content-visibility 0.2s allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
 }
 
 h1,
