@@ -29,7 +29,8 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const list = (xs: string[]) =>
   xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`;
 
-function ResultsHeading({
+// Exported for its test: loadProfile already cleans stored data, so the page can't reach the fallbacks.
+export function ResultsHeading({
   profile,
   categories,
 }: {
@@ -48,14 +49,17 @@ function ResultsHeading({
   const range = BUDGET_RANGES.find(
     (r) => r.minCop === profile.minCop && r.maxCop === profile.maxCop,
   );
+  // The "Cualquiera" range, or a stale saved budget matching none, means any size.
   const size =
-    profile.minCop === null && profile.maxCop === null
-      ? 'de cualquier tamaño'
-      : lowerFirst(range?.label ?? '');
+    range && (range.minCop !== null || range.maxCop !== null)
+      ? lowerFirst(range.label)
+      : 'de cualquier tamaño';
   return (
     <div className="max-w-[56rem]">
       <h1 className="text-[1.75rem] font-extrabold">
-        Procesos para {list(activities)}
+        {activities.length
+          ? `Procesos para ${list(activities)}`
+          : 'Procesos abiertos'}
       </h1>
       <p className="text-tinta-suave">
         {where}, {size}.
