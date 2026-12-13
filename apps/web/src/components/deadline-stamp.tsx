@@ -19,8 +19,8 @@ export function DeadlineStamp({
   const urgent = relative === 'hoy' || relative === 'mañana';
   return (
     <div
-      role="group"
-      aria-label={`Cierra el ${formatDeadline(deadline)}`}
+      role="img"
+      aria-label={`${relative === 'cerrado' ? 'Cerró' : 'Cierra'} el ${formatDeadline(deadline)}`}
       data-urgent={urgent}
       className={`inline-grid min-w-22 place-items-center rounded-md border-2 px-2.5 py-2 text-center leading-[1.1] outline outline-1 outline-offset-2 -rotate-3 motion-reduce:rotate-0 ${urgent ? 'text-urgente' : 'text-sello'}`}
     >

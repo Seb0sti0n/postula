@@ -5,7 +5,7 @@ import './globals.css';
 
 const font = Atkinson_Hyperlegible_Next({
   subsets: ['latin', 'latin-ext'],
-  variable: '--font-sans',
+  variable: '--font-atkinson',
   display: 'swap',
 });
 

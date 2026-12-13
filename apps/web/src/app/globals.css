@@ -10,7 +10,7 @@
   --color-urgente: var(--urgente);
   --color-pyme: var(--pyme);
   --color-linea: var(--linea);
-  --font-sans: var(--font-sans), system-ui, sans-serif;
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
 }
 
 :root {
@@ -30,6 +30,8 @@
 }
 
 body {
+  /* Scale the fallback font to the web font so the swap does not shift the layout. */
+  font-size-adjust: from-font;
   @apply bg-papel font-sans text-tinta tabular-nums;
 }
 
