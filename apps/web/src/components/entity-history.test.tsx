@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatCop } from '@/lib/format';
 import { EntityHistory } from './entity-history';
@@ -43,8 +43,8 @@ describe('EntityHistory', () => {
       }),
     );
     setup();
-    await screen.findByText('DUP SAS (pyme)');
-    expect(screen.getByText('DUP SAS')).toBeTruthy();
+    const rows = await screen.findAllByText(/^DUP SAS/);
+    expect(rows.map((r) => r.textContent)).toEqual(['DUP SAS pyme', 'DUP SAS']);
   });
 
   it('shows the summary and the top winners', async () => {
@@ -56,11 +56,24 @@ describe('EntityHistory', () => {
     expect(
       screen.getByRole('heading', { name: 'Historial de Alcaldía de Prueba' }),
     ).toBeTruthy();
-    expect(screen.getByText('Quién gana más seguido')).toBeTruthy();
-    expect(screen.getByText(/TRAESCAR SAS \(pyme\)/)).toBeTruthy();
-    expect(screen.getByText(/5 contratos/)).toBeTruthy();
-    expect(screen.getByText(/Otra Ltda(?! \(pyme\))/)).toBeTruthy();
-    expect(screen.getByText(/1 contrato ·/)).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Quién gana más seguido' });
+    expect(
+      screen
+        .getAllByRole('columnheader')
+        .map((h) => [h.textContent, h.getAttribute('scope')]),
+    ).toEqual([
+      ['Empresa', 'col'],
+      ['Contratos', 'col'],
+      ['Total', 'col'],
+    ]);
+    const [first, second] = within(table).getAllByRole('row').slice(1);
+    expect(
+      within(first!)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual(['TRAESCAR SAS pyme', '5', formatCop(150000000)]);
+    expect(within(first!).getByText('pyme')).toBeTruthy();
+    expect(within(second!).queryByText('pyme')).toBeNull();
     expect(fetchMock.mock.calls[0]![0]).toBe(
       '/api/processes/CO1.REQ.1/history',
     );

@@ -45,54 +45,81 @@ export function EntityHistory({
     (state.kind === 'ready' && (state.data.status !== 'ok' || !h));
 
   return (
-    <section className="min-w-0 space-y-3">
-      <h2 className="break-words text-lg font-semibold">
+    <section className="mt-9 min-w-0 space-y-3">
+      <h2 className="break-words text-[1.375rem] font-extrabold">
         Historial de {entity}
       </h2>
       <div aria-live="polite" className="space-y-3">
         {state.kind === 'loading' && (
-          <p className="text-gray-600 dark:text-gray-400">
-            Cargando historial…
-          </p>
+          <p className="text-tinta-suave">Cargando historial…</p>
         )}
         {unavailable && (
-          <p className="text-gray-600 dark:text-gray-400">
+          <p className="text-tinta-suave">
             No pudimos consultar el historial de esta entidad por ahora.
           </p>
         )}
         {h && h.contracts === 0 && (
-          <p className="text-gray-600 dark:text-gray-400">
+          <p className="text-tinta-suave">
             Esta entidad no tiene contratos por convocatoria abierta desde{' '}
             {h.since.slice(0, 4)}.
           </p>
         )}
         {h && h.contracts > 0 && (
           <>
-            <p>
+            <p className="max-w-prose text-lg">
               {`Desde enero de ${h.since.slice(0, 4)} firmó ${count(h.contracts)} por convocatoria abierta; ${h.pymeContracts === 1 ? '1 fue con una pyme' : `${h.pymeContracts} fueron con pymes`}.`}
               {h.medianCop !== null &&
                 ` Valor típico: ${formatCop(h.medianCop)}.`}
             </p>
             {h.topWinners.length > 0 && (
-              <>
-                <h3 className="font-semibold">Quién gana más seguido</h3>
-                <ul className="space-y-2">
-                  {h.topWinners.map((w) => (
-                    <li
-                      key={`${w.name}|${w.isPyme}`}
-                      className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700"
+              <table className="w-full border-collapse">
+                <caption className="pb-2 text-left text-tinta-suave">
+                  Quién gana más seguido
+                </caption>
+                <thead>
+                  <tr className="text-tinta-suave">
+                    <th scope="col" className="p-2 text-left font-bold">
+                      Empresa
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap p-2 text-right font-bold"
                     >
-                      <span className="min-w-0 break-words font-medium">
+                      Contratos
+                    </th>
+                    <th
+                      scope="col"
+                      className="whitespace-nowrap p-2 text-right font-bold"
+                    >
+                      Total
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {h.topWinners.map((w) => (
+                    <tr
+                      key={`${w.name}|${w.isPyme}`}
+                      className="border-t border-linea align-top"
+                    >
+                      <td className="break-words p-2">
                         {w.name}
-                        {w.isPyme && ' (pyme)'}
-                      </span>
-                      <span className="text-sm text-gray-600 dark:text-gray-400">
-                        {count(w.contracts)} · {formatCop(w.totalCop)}
-                      </span>
-                    </li>
+                        {w.isPyme && (
+                          <>
+                            {' '}
+                            <span className="font-bold text-pyme">pyme</span>
+                          </>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap p-2 text-right">
+                        {w.contracts}
+                      </td>
+                      <td className="whitespace-nowrap p-2 text-right">
+                        {formatCop(w.totalCop)}
+                      </td>
+                    </tr>
                   ))}
-                </ul>
-              </>
+                </tbody>
+              </table>
             )}
           </>
         )}

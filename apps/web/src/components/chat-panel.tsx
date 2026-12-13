@@ -167,8 +167,11 @@ export function ChatPanel({
   const history = answer ? state.turns.slice(0, -1) : state.turns;
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">Pregunta sobre este proceso</h2>
+    <aside
+      aria-label="Chat del proceso"
+      className="space-y-3 rounded-xl border-2 border-linea bg-superficie p-4 lg:sticky lg:top-6 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto"
+    >
+      <h2 className="text-xl font-extrabold">Pregunta sobre este proceso</h2>
       <div className="space-y-3">
         {history.map((t, i) => (
           <p key={i} className={turnClass(t)}>
@@ -192,7 +195,7 @@ export function ChatPanel({
             <button
               type="button"
               onClick={retry}
-              className="rounded-lg border border-gray-400 px-4 py-2 font-semibold"
+              className="min-h-12 rounded-lg border-2 border-linea px-4 font-bold"
             >
               Intentar de nuevo
             </button>
@@ -203,13 +206,13 @@ export function ChatPanel({
       {!state.disabled && (
         <>
           {!hasParsed && (
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-tinta-suave">
               Todavía no hay documentos leídos; respondo solo con los datos del
               proceso.
             </p>
           )}
           {chat === 'available' && !hasQualifications(qualifications) && (
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-tinta-suave">
               <a href="/#mejora" className="underline">
                 Sin tu RUP, experiencia e indicadores no puedo decirte si
                 cumples los requisitos.
@@ -232,24 +235,24 @@ export function ChatPanel({
                   submit();
                 }
               }}
-              className="w-full rounded-lg border border-gray-400 bg-transparent px-3 py-2"
+              className="w-full rounded-lg border-2 border-linea bg-papel px-3 py-2"
             />
           </label>
           <button
             type="button"
             onClick={submit}
-            className="rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white"
+            className="min-h-12 rounded-lg bg-sello px-4 font-bold text-papel"
           >
             Preguntar
           </button>
         </>
       )}
-    </section>
+    </aside>
   );
 }
 
 function turnClass(t: ChatTurn): string {
   return t.role === 'user'
-    ? 'ml-auto w-fit max-w-full whitespace-pre-wrap break-words rounded-lg bg-gray-100 px-4 py-2 dark:bg-gray-800'
+    ? 'ml-auto w-fit max-w-full whitespace-pre-wrap break-words rounded-xl bg-sello-fondo px-4 py-2'
     : 'whitespace-pre-wrap break-words';
 }

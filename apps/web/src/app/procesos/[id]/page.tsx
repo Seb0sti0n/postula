@@ -16,10 +16,7 @@ import type {
 } from '@/lib/api-types';
 import { getClientId } from '@/lib/client-id';
 import { loadProfile } from '@/lib/profile-storage';
-import {
-  EMPTY_QUALIFICATIONS,
-  loadQualifications,
-} from '@/lib/qualifications';
+import { EMPTY_QUALIFICATIONS, loadQualifications } from '@/lib/qualifications';
 
 const POLL_MS = 3000;
 const POLL_MAX_MS = 3 * 60 * 1000;
@@ -40,8 +37,7 @@ function ProcessView() {
   const [showUpload, setShowUpload] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [profile, setProfile] = useState<Partial<CompanyProfile> | null>(null);
-  const [qualifications, setQualifications] =
-    useState(EMPTY_QUALIFICATIONS);
+  const [qualifications, setQualifications] = useState(EMPTY_QUALIFICATIONS);
 
   useEffect(() => {
     // The chat only uses the profile for relevance: without it (or offline) it still works.
@@ -123,10 +119,10 @@ function ProcessView() {
     !docs.some(reading);
 
   return (
-    <main className="mx-auto w-full min-w-0 max-w-3xl space-y-6 px-4 py-6 sm:py-10">
+    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 px-4 py-6 sm:py-10">
       <Link
         href="/"
-        className="inline-block text-sm text-blue-700 underline dark:text-blue-400"
+        className="inline-block py-2 font-bold text-sello underline"
       >
         Volver a los resultados
       </Link>
@@ -134,31 +130,33 @@ function ProcessView() {
       {load.kind === 'not-found' && <p>Proceso no encontrado</p>}
       {load.kind === 'error' && <p>No pudimos cargar el proceso.</p>}
       {load.kind === 'ready' && now && clientId && (
-        <>
-          <ProcessData process={load.detail.process} now={now} />
-          <EntityHistory processId={id} entity={load.detail.process.entity} />
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold">Documentos</h2>
-            <DocumentList
-              documents={docs}
-              listed={load.detail.documentsListed}
-            />
-            {needsUpload || showUpload ? (
-              <UploadBox
-                processId={id}
-                clientId={clientId}
-                onUploaded={addDocument}
+        <div className="grid gap-9 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-10">
+          <div className="min-w-0">
+            <ProcessData process={load.detail.process} now={now} />
+            <EntityHistory processId={id} entity={load.detail.process.entity} />
+            <section className="mt-9 space-y-3">
+              <h2 className="text-[1.375rem] font-extrabold">Documentos</h2>
+              {needsUpload || showUpload ? (
+                <UploadBox
+                  processId={id}
+                  clientId={clientId}
+                  onUploaded={addDocument}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowUpload(true)}
+                  className="min-h-12 rounded-lg border-2 border-linea px-4 font-bold"
+                >
+                  Subir un PDF
+                </button>
+              )}
+              <DocumentList
+                documents={docs}
+                listed={load.detail.documentsListed}
               />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowUpload(true)}
-                className="rounded-lg border border-gray-400 px-4 py-2 font-semibold"
-              >
-                Subir un PDF
-              </button>
-            )}
-          </section>
+            </section>
+          </div>
           <ChatPanel
             processId={id}
             clientId={clientId}
@@ -167,7 +165,7 @@ function ProcessView() {
             chat={load.detail.chat}
             hasParsed={docs.some((d) => d.status === 'parsed')}
           />
-        </>
+        </div>
       )}
     </main>
   );

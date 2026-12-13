@@ -72,7 +72,7 @@ describe('ChatPanel', () => {
     expect(live[0]!.textContent).toContain('[1]');
     expect(live[0]!.getAttribute('aria-busy')).toBe('false');
     expect(
-      container.querySelector('section > div')!.hasAttribute('aria-live'),
+      container.querySelector('aside > div')!.hasAttribute('aria-live'),
     ).toBe(false);
   });
 

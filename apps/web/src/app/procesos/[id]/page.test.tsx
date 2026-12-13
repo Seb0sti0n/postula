@@ -2,6 +2,7 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { formatCop } from '@/lib/format';
 import ProcessPage from './page';
 
 vi.mock('next/navigation', () => ({
@@ -82,6 +83,27 @@ describe('ProcessPage', () => {
         .getByRole('link', { name: 'Volver a los resultados' })
         .getAttribute('href'),
     ).toBe('/');
+  });
+
+  it('the key facts are a definition list', async () => {
+    fetchMock.mockResolvedValue(Response.json(detail('parsed')));
+    render(<ProcessPage />);
+    const dt = await screen.findByText('Valor');
+    expect(dt.tagName).toBe('DT');
+    expect(dt.nextElementSibling?.textContent).toBe(formatCop(1000000));
+    expect(screen.getByText('Modalidad').nextElementSibling?.textContent).toBe(
+      'Licitación pública',
+    );
+  });
+
+  it('the upload box comes before the document list when an upload is needed', async () => {
+    fetchMock.mockResolvedValue(Response.json(detail('failed')));
+    render(<ProcessPage />);
+    const upload = await screen.findByLabelText('Subir PDF');
+    const list = screen.getByText('Pliego d0').closest('ul')!;
+    expect(
+      upload.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('shows the process before the history arrives', async () => {

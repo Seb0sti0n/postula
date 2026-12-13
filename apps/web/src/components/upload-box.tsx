@@ -50,13 +50,13 @@ export function UploadBox({
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-gray-300 p-4 dark:border-gray-700">
+    <div className="space-y-3 rounded-xl bg-sello-fondo p-4">
       <p>
         ¿No pudimos leer el pliego? Descárgalo desde SECOP y súbelo aquí (PDF,
         máximo 20 MB). Los PDF escaneados todavía no se pueden leer.
       </p>
       <label className="block">
-        <span className="mb-1 block text-sm font-semibold">Subir PDF</span>
+        <span className="mb-1 block text-sm font-bold">Subir PDF</span>
         <input
           type="file"
           accept="application/pdf,.pdf"
@@ -66,12 +66,12 @@ export function UploadBox({
             e.target.value = '';
             if (file) void upload(file);
           }}
-          className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:cursor-pointer file:rounded-lg file:border-0 file:bg-blue-700 file:px-4 file:font-semibold file:text-white disabled:file:opacity-50"
+          className="block w-full max-w-full text-sm file:mr-3 file:min-h-12 file:cursor-pointer file:rounded-lg file:border-0 file:bg-sello file:px-4 file:font-bold file:text-papel disabled:file:opacity-50"
         />
       </label>
       {busy && <p aria-live="polite">Subiendo…</p>}
       {error && (
-        <p role="alert" className="break-words text-red-700 dark:text-red-400">
+        <p role="alert" className="break-words text-urgente">
           {error}
         </p>
       )}
